@@ -128,7 +128,7 @@ export const profile: ProfileConfig = {
 			preset: 'warm-dusk',
 		},
 	],
-	showViews: false,
+	showViews: true,
 	clickToEnter: false,
 	autoplay: true,
 };
