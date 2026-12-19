@@ -1,0 +1,230 @@
+<div class="cursor-layer" aria-hidden="true" data-cursor-layer>
+	<div class="cursor-halo" data-cursor-halo></div>
+</div>
+
+<script>
+	interface Spark {
+		el: HTMLSpanElement;
+		x: number;
+		y: number;
+		vx: number;
+		vy: number;
+		age: number;
+		life: number;
+	}
+
+	const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+	const layer = document.querySelector<HTMLElement>('[data-cursor-layer]');
+	const halo = document.querySelector<HTMLElement>('[data-cursor-halo]');
+
+	if (layer && halo && finePointer.matches && !reducedMotion.matches) {
+		const MAX_SPARKS = 64;
+		const GRAVITY = 310; // px/s^2 downward acceleration
+		const sparks: Spark[] = [];
+
+		let lastSparkX = -999;
+		let lastSparkY = -999;
+		let lastFrameTime = 0;
+		let rafId: number | null = null;
+
+		function stepSparks(now: number): void {
+			if (sparks.length === 0) {
+				rafId = null;
+				lastFrameTime = 0;
+				return;
+			}
+
+			if (lastFrameTime === 0) {
+				lastFrameTime = now;
+			}
+			const dt = Math.min(0.05, Math.max(0, (now - lastFrameTime) / 1000));
+			lastFrameTime = now;
+
+			for (let i = sparks.length - 1; i >= 0; i -= 1) {
+				const s = sparks[i]!;
+				s.age += dt;
+				if (s.age >= s.life) {
+					s.el.remove();
+					sparks.splice(i, 1);
+					continue;
+				}
+
+				s.vy += GRAVITY * dt;
+				s.vx *= Math.pow(0.45, dt); // light horizontal air drag so fall stays vaguely vertical
+				s.x += s.vx * dt;
+				s.y += s.vy * dt;
+
+				const t = s.age / s.life;
+				let opacity: number;
+				let scale: number;
+
+				if (t < 0.14) {
+					const inT = t / 0.14;
+					opacity = inT * 0.92;
+					scale = 0.65 + inT * 0.35;
+				} else {
+					const outT = (t - 0.14) / 0.86;
+					opacity = 0.92 * Math.pow(1 - outT, 1.55);
+					scale = 1 - outT * 0.72;
+				}
+
+				s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+				s.el.style.opacity = opacity.toFixed(3);
+			}
+
+			if (sparks.length > 0) {
+				rafId = window.requestAnimationFrame(stepSparks);
+			} else {
+				rafId = null;
+				lastFrameTime = 0;
+			}
+		}
+
+		function ensureLoop(): void {
+			if (rafId === null) {
+				lastFrameTime = 0;
+				rafId = window.requestAnimationFrame(stepSparks);
+			}
+		}
+
+		function spawnSpark(x: number, y: number, burst = false): void {
+			if (sparks.length >= MAX_SPARKS) {
+				const oldest = sparks.shift();
+				oldest?.el.remove();
+			}
+
+			const el = document.createElement('span');
+			el.className = 'cursor-spark';
+
+			const size = burst ? 4 + Math.random() * 2.4 : 3.4 + Math.random() * 2.4;
+			el.style.width = `${size.toFixed(1)}px`;
+			el.style.height = `${size.toFixed(1)}px`;
+			el.style.opacity = '0';
+
+			let vx: number;
+			let vy: number;
+			let startX = x;
+			let startY = y;
+
+			if (burst) {
+				const angle = Math.random() * Math.PI * 2;
+				const speed = 26 + Math.random() * 44;
+				vx = Math.cos(angle) * speed;
+				vy = Math.sin(angle) * speed - 42;
+			} else {
+				startX += (Math.random() - 0.5) * 10;
+				startY += (Math.random() - 0.5) * 10;
+				vx = (Math.random() - 0.5) * 28;
+				vy = -10 + Math.random() * 22;
+			}
+
+			el.style.transform = `translate3d(${startX.toFixed(1)}px, ${startY.toFixed(1)}px, 0) translate(-50%, -50%) scale(0.65)`;
+			layer!.appendChild(el);
+
+			sparks.push({
+				el,
+				x: startX,
+				y: startY,
+				vx,
+				vy,
+				age: 0,
+				life: burst ? 0.58 + Math.random() * 0.27 : 0.62 + Math.random() * 0.3,
+			});
+
+			ensureLoop();
+		}
+
+		window.addEventListener(
+			'pointermove',
+			(event: PointerEvent) => {
+				if (event.pointerType !== 'mouse') return;
+				const x = event.clientX;
+				const y = event.clientY;
+
+				halo.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+				layer.dataset.visible = 'true';
+
+				const moved = Math.hypot(x - lastSparkX, y - lastSparkY);
+				if (moved >= 7) {
+					lastSparkX = x;
+					lastSparkY = y;
+					spawnSpark(x, y, false);
+				}
+			},
+			{ passive: true }
+		);
+
+		window.addEventListener(
+			'pointerdown',
+			(event: PointerEvent) => {
+				if (event.pointerType !== 'mouse') return;
+				for (let i = 0; i < 8; i += 1) {
+					spawnSpark(event.clientX, event.clientY, true);
+				}
+			},
+			{ passive: true }
+		);
+
+		document.addEventListener('mouseleave', () => {
+			layer.dataset.visible = 'false';
+		});
+
+		window.addEventListener('blur', () => {
+			layer.dataset.visible = 'false';
+		});
+	}
+</script>
+
+<style>
+	.cursor-layer {
+		position: fixed;
+		inset: 0;
+		z-index: 40;
+		pointer-events: none;
+		overflow: hidden;
+		opacity: 0;
+		transition: opacity 0.16s ease;
+	}
+
+	.cursor-layer[data-visible='true'] {
+		opacity: 1;
+	}
+
+	.cursor-halo {
+		position: fixed;
+		top: 0;
+		left: 0;
+		width: 96px;
+		height: 96px;
+		margin-left: -48px;
+		margin-top: -48px;
+		border-radius: 50%;
+		background: radial-gradient(
+			circle,
+			rgba(255, 224, 162, 0.25) 0%,
+			rgba(255, 194, 110, 0.11) 42%,
+			rgba(255, 180, 95, 0) 72%
+		);
+		mix-blend-mode: screen;
+		will-change: transform;
+	}
+
+	:global(.cursor-spark) {
+		position: fixed;
+		top: 0;
+		left: 0;
+		border-radius: 50%;
+		background: radial-gradient(circle, #fff8e6 0%, #ffd07a 54%, rgba(255, 186, 92, 0) 100%);
+		box-shadow: 0 0 8px rgba(255, 206, 120, 0.72);
+		pointer-events: none;
+		will-change: transform, opacity;
+	}
+
+	@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+		.cursor-layer {
+			display: none;
+		}
+	}
+</style>

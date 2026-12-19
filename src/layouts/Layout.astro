@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { profile } from '../config/profile';
+import CursorEffect from '../components/CursorEffect.astro';
 
 interface Props {
 	title?: string;
@@ -93,6 +94,7 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 		<div class="page-viewport">
 			<slot />
 		</div>
+		<CursorEffect />
 	</body>
 </html>
 
