@@ -50,6 +50,7 @@ export interface ProfileConfig {
 	tracks: Track[];
 	showViews: boolean;
 	clickToEnter: boolean;
+	autoplay: boolean;
 }
 
 export const profile: ProfileConfig = {
@@ -129,4 +130,5 @@ export const profile: ProfileConfig = {
 	],
 	showViews: false,
 	clickToEnter: false,
+	autoplay: true,
 };

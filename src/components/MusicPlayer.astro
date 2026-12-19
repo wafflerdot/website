@@ -27,15 +27,22 @@ const serializedTracks = JSON.stringify(profile.tracks);
 		</svg>
 	</button>
 	<div class="volume-slider-wrap">
-		<input
-			type="range"
-			class="glass-range volume-slider"
-			min="0"
-			max="100"
-			value="45"
-			aria-label="Volume"
-			data-volume-slider
-		/>
+		<div class="range-shell volume-shell" data-volume-shell>
+			<div class="range-track" aria-hidden="true">
+				<div class="range-fill" data-volume-fill></div>
+				<div class="range-thumb" data-volume-thumb></div>
+			</div>
+			<input
+				type="range"
+				class="range-input"
+				min="0"
+				max="100"
+				step="1"
+				value="45"
+				aria-label="Volume"
+				data-volume-slider
+			/>
+		</div>
 	</div>
 </div>
 
@@ -44,6 +51,7 @@ const serializedTracks = JSON.stringify(profile.tracks);
 	aria-label="Music player"
 	data-music-player
 	data-tracks={serializedTracks}
+	data-autoplay={String(profile.autoplay)}
 	data-playing="false"
 >
 	<img
@@ -61,15 +69,22 @@ const serializedTracks = JSON.stringify(profile.tracks);
 		<div class="track-title" data-player-title>{firstTrack?.title ?? 'Golden Hour'}</div>
 		<div class="progress-row">
 			<span class="time-label" data-player-current>0:00</span>
-			<input
-				type="range"
-				class="glass-range seek-bar"
-				min="0"
-				max="1000"
-				value="0"
-				aria-label="Seek track"
-				data-player-seek
-			/>
+			<div class="range-shell seek-shell" data-seek-shell>
+				<div class="range-track" aria-hidden="true">
+					<div class="range-fill" data-player-fill></div>
+					<div class="range-thumb" data-player-thumb></div>
+				</div>
+				<input
+					type="range"
+					class="range-input"
+					min="0"
+					max="1000"
+					step="1"
+					value="0"
+					aria-label="Seek track"
+					data-player-seek
+				/>
+			</div>
 			<span class="time-label" data-player-duration>{initialDuration}</span>
 		</div>
 	</div>
@@ -168,9 +183,15 @@ const serializedTracks = JSON.stringify(profile.tracks);
 
 	.volume-pill:hover .volume-slider-wrap,
 	.volume-pill:focus-within .volume-slider-wrap {
-		width: 88px;
+		width: 92px;
 		opacity: 1;
 		margin-left: 10px;
+		overflow: visible;
+	}
+
+	.volume-shell {
+		width: 88px;
+		flex: none;
 	}
 
 	.music-card {

@@ -90,81 +90,83 @@ a {
 	padding: 28px 16px;
 }
 
-/* Range inputs (seek bar & volume slider) */
-input[type='range'].glass-range {
-	--progress: 0%;
-	-webkit-appearance: none;
-	appearance: none;
-	background: transparent;
+/* Custom layered range track for seek bar & volume slider */
+.range-shell {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	height: 22px;
+	display: flex;
+	align-items: center;
 	cursor: pointer;
-	height: 16px;
+	user-select: none;
+	touch-action: none;
+}
+
+.range-track {
+	position: relative;
 	width: 100%;
-	margin: 0;
-}
-
-input[type='range'].glass-range::-webkit-slider-runnable-track {
-	height: 3.5px;
-	border-radius: 999px;
-	background: linear-gradient(
-		to right,
-		rgba(255, 255, 255, 0.96) 0%,
-		rgba(255, 255, 255, 0.96) var(--progress),
-		rgba(255, 255, 255, 0.24) var(--progress),
-		rgba(255, 255, 255, 0.24) 100%
-	);
-}
-
-input[type='range'].glass-range::-moz-range-track {
-	height: 3.5px;
+	height: 4px;
 	border-radius: 999px;
 	background: rgba(255, 255, 255, 0.24);
+	pointer-events: none;
+	transition: height 0.14s ease, background-color 0.14s ease;
 }
 
-input[type='range'].glass-range::-moz-range-progress {
-	height: 3.5px;
+.range-shell:hover .range-track,
+.range-shell[data-dragging='true'] .range-track {
+	height: 5px;
+	background: rgba(255, 255, 255, 0.32);
+}
+
+.range-fill {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 0%;
 	border-radius: 999px;
 	background: rgba(255, 255, 255, 0.96);
+	pointer-events: none;
 }
 
-input[type='range'].glass-range::-webkit-slider-thumb {
+.range-thumb {
+	position: absolute;
+	top: 50%;
+	left: 0%;
+	width: 11px;
+	height: 11px;
+	border-radius: 50%;
+	background: #ffffff;
+	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.42);
+	transform: translate(-50%, -50%) scale(0.85);
+	opacity: 0.9;
+	pointer-events: none;
+	transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.range-shell:hover .range-thumb,
+.range-shell:focus-within .range-thumb,
+.range-shell[data-dragging='true'] .range-thumb {
+	opacity: 1;
+	transform: translate(-50%, -50%) scale(1.15);
+}
+
+.range-input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
 	-webkit-appearance: none;
 	appearance: none;
-	width: 11px;
-	height: 11px;
-	border-radius: 50%;
-	background: #ffffff;
-	border: none;
-	margin-top: -3.75px;
-	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-	opacity: 0;
-	transform: scale(0.8);
-	transition: opacity 0.18s ease, transform 0.18s ease;
+	pointer-events: none;
 }
 
-input[type='range'].glass-range::-moz-range-thumb {
-	width: 11px;
-	height: 11px;
-	border-radius: 50%;
-	background: #ffffff;
-	border: none;
-	box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
-	opacity: 0;
-	transform: scale(0.8);
-	transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-input[type='range'].glass-range:hover::-webkit-slider-thumb,
-input[type='range'].glass-range:focus-visible::-webkit-slider-thumb,
-input[type='range'].glass-range:active::-webkit-slider-thumb {
-	opacity: 1;
-	transform: scale(1);
-}
-
-input[type='range'].glass-range:hover::-moz-range-thumb,
-input[type='range'].glass-range:focus-visible::-moz-range-thumb,
-input[type='range'].glass-range:active::-moz-range-thumb {
-	opacity: 1;
-	transform: scale(1);
+.range-shell:has(.range-input:focus-visible) .range-track {
+	outline: 2px solid rgba(255, 255, 255, 0.78);
+	outline-offset: 4px;
 }
 
 .sr-only {
