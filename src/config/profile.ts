@@ -109,25 +109,25 @@ export const profile: ProfileConfig = {
 	tracks: [
 		{
 			title: 'I Vow to Thee My Country',
-			cover: '/images/cover.jpg',
+			cover: '/images/union-flag-square.webp',
 			duration: 173,
 			src: '/audio/I%20Vow%20to%20Thee%20My%20Country.opus',
 		},
 		{
 			title: 'Auld Lang Syne',
-			cover: '/images/cover.jpg',
+			cover: '/images/union-flag-square.webp',
 			duration: 175,
 			src: '/audio/Auld%20Lang%20Syne.opus',
 		},
 		{
 			title: 'Jacks the Lad',
-			cover: '/images/cover.jpg',
+			cover: '/images/union-flag-square.webp',
 			duration: 130,
 			src: '/audio/Jacks%20the%20Lad.opus',
 		},
 		{
 			title: 'Crown Imperial',
-			cover: '/images/cover.jpg',
+			cover: '/images/union-flag-square.webp',
 			duration: 413,
 			src: '/audio/Crown%20Imperial.opus',
 		},
