@@ -95,6 +95,13 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 			<slot />
 		</div>
 		<CursorEffect />
+		<script>
+			const syncVisibility = (): void => {
+				document.documentElement.dataset.pageHidden = String(document.hidden);
+			};
+			document.addEventListener('visibilitychange', syncVisibility);
+			syncVisibility();
+		</script>
 	</body>
 </html>
 
@@ -104,6 +111,7 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 		inset: 0;
 		z-index: -1;
 		overflow: hidden;
+		contain: strict;
 		background:
 			radial-gradient(circle at 20% 18%, rgba(242, 166, 99, 0.32), transparent 52%),
 			radial-gradient(circle at 82% 24%, rgba(168, 106, 124, 0.28), transparent 48%),
@@ -143,11 +151,10 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 
 	.bg-sunbeam {
 		position: absolute;
-		inset: -20%;
+		inset: -16%;
 		background:
-			radial-gradient(ellipse 46% 38% at 32% 30%, rgba(255, 214, 158, 0.16) 0%, rgba(255, 214, 158, 0) 70%),
-			radial-gradient(ellipse 42% 36% at 72% 64%, rgba(255, 190, 142, 0.12) 0%, rgba(255, 190, 142, 0) 72%);
-		mix-blend-mode: screen;
+			radial-gradient(ellipse 46% 38% at 32% 30%, rgba(255, 220, 168, 0.14) 0%, rgba(255, 220, 168, 0) 70%),
+			radial-gradient(ellipse 42% 36% at 72% 64%, rgba(255, 196, 148, 0.1) 0%, rgba(255, 196, 148, 0) 72%);
 		pointer-events: none;
 		animation: sunbeamSway 11s ease-in-out infinite alternate;
 		will-change: transform, opacity;
@@ -168,36 +175,40 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
+		contain: strict;
 		pointer-events: none;
 	}
 
 	.mote {
 		position: absolute;
-		bottom: -18px;
+		bottom: -20px;
 		border-radius: 50%;
-		background: radial-gradient(circle, rgba(255, 245, 224, 0.95) 0%, rgba(255, 214, 160, 0.45) 45%, rgba(255, 214, 160, 0) 72%);
-		box-shadow: 0 0 10px rgba(255, 224, 178, 0.4);
+		background: radial-gradient(
+			circle,
+			rgba(255, 246, 226, 0.92) 0%,
+			rgba(255, 216, 164, 0.42) 38%,
+			rgba(255, 214, 160, 0) 72%
+		);
 		opacity: 0;
 		animation: moteRise linear infinite;
-		will-change: transform, opacity;
 	}
 
-	.m1  { left: 6%;  width: 7px;  height: 7px;  animation-duration: 11s; animation-delay: -1s; }
-	.m2  { left: 13%; width: 10px; height: 10px; animation-duration: 14s; animation-delay: -7s; }
-	.m3  { left: 19%; width: 5px;  height: 5px;  animation-duration: 9.5s; animation-delay: -4s; }
-	.m4  { left: 26%; width: 8px;  height: 8px;  animation-duration: 13s; animation-delay: -10s; }
-	.m5  { left: 33%; width: 6px;  height: 6px;  animation-duration: 10.5s; animation-delay: -2.5s; }
-	.m6  { left: 40%; width: 9px;  height: 9px;  animation-duration: 15s; animation-delay: -12s; }
-	.m7  { left: 47%; width: 5px;  height: 5px;  animation-duration: 8.8s; animation-delay: -5.5s; }
-	.m8  { left: 54%; width: 8px;  height: 8px;  animation-duration: 12.5s; animation-delay: -8.5s; }
-	.m9  { left: 60%; width: 11px; height: 11px; animation-duration: 14.5s; animation-delay: -3.2s; }
-	.m10 { left: 67%; width: 6px;  height: 6px;  animation-duration: 10s; animation-delay: -6.8s; }
-	.m11 { left: 73%; width: 9px;  height: 9px;  animation-duration: 13.5s; animation-delay: -11.4s; }
-	.m12 { left: 79%; width: 5px;  height: 5px;  animation-duration: 9.2s; animation-delay: -1.8s; }
-	.m13 { left: 84%; width: 8px;  height: 8px;  animation-duration: 12s; animation-delay: -9.1s; }
-	.m14 { left: 89%; width: 10px; height: 10px; animation-duration: 14.2s; animation-delay: -4.9s; }
-	.m15 { left: 94%; width: 6px;  height: 6px;  animation-duration: 10.8s; animation-delay: -7.6s; }
-	.m16 { left: 44%; width: 7px;  height: 7px;  animation-duration: 11.6s; animation-delay: -0.6s; }
+	.m1  { left: 6%;  width: 10px; height: 10px; animation-duration: 11s; animation-delay: -1s; }
+	.m2  { left: 13%; width: 14px; height: 14px; animation-duration: 14s; animation-delay: -7s; }
+	.m3  { left: 19%; width: 8px;  height: 8px;  animation-duration: 9.5s; animation-delay: -4s; }
+	.m4  { left: 26%; width: 11px; height: 11px; animation-duration: 13s; animation-delay: -10s; }
+	.m5  { left: 33%; width: 9px;  height: 9px;  animation-duration: 10.5s; animation-delay: -2.5s; }
+	.m6  { left: 40%; width: 12px; height: 12px; animation-duration: 15s; animation-delay: -12s; }
+	.m7  { left: 47%; width: 8px;  height: 8px;  animation-duration: 8.8s; animation-delay: -5.5s; }
+	.m8  { left: 54%; width: 11px; height: 11px; animation-duration: 12.5s; animation-delay: -8.5s; }
+	.m9  { left: 60%; width: 14px; height: 14px; animation-duration: 14.5s; animation-delay: -3.2s; }
+	.m10 { left: 67%; width: 9px;  height: 9px;  animation-duration: 10s; animation-delay: -6.8s; }
+	.m11 { left: 73%; width: 12px; height: 12px; animation-duration: 13.5s; animation-delay: -11.4s; }
+	.m12 { left: 79%; width: 8px;  height: 8px;  animation-duration: 9.2s; animation-delay: -1.8s; }
+	.m13 { left: 84%; width: 11px; height: 11px; animation-duration: 12s; animation-delay: -9.1s; }
+	.m14 { left: 89%; width: 13px; height: 13px; animation-duration: 14.2s; animation-delay: -4.9s; }
+	.m15 { left: 94%; width: 9px;  height: 9px;  animation-duration: 10.8s; animation-delay: -7.6s; }
+	.m16 { left: 44%; width: 10px; height: 10px; animation-duration: 11.6s; animation-delay: -0.6s; }
 
 	@keyframes moteRise {
 		0% {

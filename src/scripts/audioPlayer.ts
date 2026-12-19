@@ -55,7 +55,9 @@ export function initMusicPlayer(root: HTMLElement): void {
 	let volume = DEFAULT_VOLUME;
 	let elapsed = 0;
 	let pendingSeek: number | null = null;
-	let rafId: number | null = null;
+	let progressTimer: number | null = null;
+	let lastDisplayedCurrent = '';
+	let lastDisplayedDuration = '';
 	let userManuallyPaused = false;
 	let unlockArmed = false;
 
@@ -79,9 +81,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 		updateInputValue: boolean
 	): void {
 		const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
-		const pct = `${(clamped * 100).toFixed(2)}%`;
-		if (fill) fill.style.width = pct;
-		if (thumb) thumb.style.left = pct;
+		if (fill) fill.style.transform = `scaleX(${clamped.toFixed(4)})`;
+		if (thumb) thumb.style.left = `${(clamped * 100).toFixed(2)}%`;
 		if (input && updateInputValue) {
 			input.value = String(Math.round(clamped * maxValue));
 		}
@@ -110,13 +111,22 @@ export function initMusicPlayer(root: HTMLElement): void {
 	function renderTime(sec: number, syncInput = true): void {
 		const total = activeDuration();
 		const clamped = Math.max(0, Math.min(total, Number.isFinite(sec) ? sec : 0));
-		if (currentEl) currentEl.textContent = formatTime(clamped);
-		if (durationEl) durationEl.textContent = formatTime(total);
+		const currentLabel = formatTime(clamped);
+		const totalLabel = formatTime(total);
+
+		if (currentEl && currentLabel !== lastDisplayedCurrent) {
+			lastDisplayedCurrent = currentLabel;
+			currentEl.textContent = currentLabel;
+			if (seekEl) {
+				seekEl.setAttribute('aria-valuetext', `${currentLabel} of ${totalLabel}`);
+			}
+		}
+		if (durationEl && totalLabel !== lastDisplayedDuration) {
+			lastDisplayedDuration = totalLabel;
+			durationEl.textContent = totalLabel;
+		}
 		const ratio = total > 0 ? clamped / total : 0;
 		setRangeVisual(seekEl, seekFillEl, seekThumbEl, ratio, 1000, syncInput);
-		if (seekEl) {
-			seekEl.setAttribute('aria-valuetext', `${formatTime(clamped)} of ${formatTime(total)}`);
-		}
 	}
 
 	function ensureTrackAudioSource(): void {
@@ -138,29 +148,22 @@ export function initMusicPlayer(root: HTMLElement): void {
 	}
 
 	function stopProgressLoop(): void {
-		if (rafId !== null) {
-			window.cancelAnimationFrame(rafId);
-			rafId = null;
+		if (progressTimer !== null) {
+			window.clearInterval(progressTimer);
+			progressTimer = null;
 		}
 	}
 
-	function tick(): void {
-		if (!isPlaying) {
-			rafId = null;
-			return;
-		}
-
-		if (!isDragging) {
-			elapsed = audio.currentTime;
-			renderTime(elapsed);
-		}
-
-		rafId = window.requestAnimationFrame(tick);
+	function syncProgress(): void {
+		if (!isPlaying || isDragging || document.hidden) return;
+		elapsed = audio.currentTime;
+		renderTime(elapsed);
 	}
 
 	function startProgressLoop(): void {
 		stopProgressLoop();
-		rafId = window.requestAnimationFrame(tick);
+		syncProgress();
+		progressTimer = window.setInterval(syncProgress, 120);
 	}
 
 	function disarmAutoplayUnlock(): void {
@@ -460,6 +463,12 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	document.addEventListener('waffler:enter', () => {
 		if (!isPlaying) playCurrent();
+	});
+
+	document.addEventListener('visibilitychange', () => {
+		if (!document.hidden && isPlaying) {
+			syncProgress();
+		}
 	});
 
 	window.addEventListener('pagehide', () => {

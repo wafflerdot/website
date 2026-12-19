@@ -1,11 +1,16 @@
 :root {
 	--font-sans: 'Outfit', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-	--glass-base: rgba(18, 15, 22, 0.34);
-	--glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.05) 100%);
-	--glass-border: rgba(255, 255, 255, 0.15);
-	--glass-highlight: rgba(255, 255, 255, 0.16);
+	--glass-base: rgba(38, 26, 22, 0.28);
+	--glass-bg: linear-gradient(
+		155deg,
+		rgba(255, 228, 198, 0.14) 0%,
+		rgba(226, 168, 134, 0.07) 52%,
+		rgba(255, 222, 194, 0.05) 100%
+	);
+	--glass-border: rgba(255, 238, 222, 0.17);
+	--glass-highlight: rgba(255, 242, 228, 0.18);
 	--glass-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
-	--glass-blur: 22px;
+	--glass-blur: 14px;
 	--glass-radius: 22px;
 	--card-width: min(560px, calc(100vw - 32px));
 	--text-primary: #ffffff;
@@ -65,8 +70,8 @@ a {
 	border: 1px solid var(--glass-border);
 	border-radius: var(--glass-radius);
 	box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-	-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
-	backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+	-webkit-backdrop-filter: blur(var(--glass-blur));
+	backdrop-filter: blur(var(--glass-blur));
 	animation: cardEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -124,9 +129,11 @@ a {
 	top: 0;
 	bottom: 0;
 	left: 0;
-	width: 0%;
+	width: 100%;
 	border-radius: 999px;
 	background: rgba(255, 255, 255, 0.96);
+	transform-origin: left center;
+	transform: scaleX(0);
 	pointer-events: none;
 }
 
@@ -179,6 +186,12 @@ a {
 	clip: rect(0, 0, 0, 0);
 	white-space: nowrap;
 	border: 0;
+}
+
+html[data-page-hidden='true'] *,
+html[data-page-hidden='true'] *::before,
+html[data-page-hidden='true'] *::after {
+	animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
