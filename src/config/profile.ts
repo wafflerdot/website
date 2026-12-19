@@ -139,6 +139,6 @@ export const profile: ProfileConfig = {
 		},
 	],
 	showViews: true,
-	clickToEnter: false,
+	clickToEnter: true,
 	autoplay: true,
 };

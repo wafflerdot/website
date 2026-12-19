@@ -14,7 +14,7 @@ import { profile } from '../config/profile';
 		)
 	}
 
-	<main class="card-stack">
+	<main class:list={['card-stack', profile.clickToEnter && 'is-obscured']} data-card-stack>
 		<ProfileCard />
 		<MusicPlayer />
 	</main>
@@ -24,11 +24,13 @@ import { profile } from '../config/profile';
 	profile.clickToEnter && (
 		<script>
 			const overlay = document.querySelector<HTMLButtonElement>('[data-enter-overlay]');
+			const stack = document.querySelector<HTMLElement>('[data-card-stack]');
 			if (overlay) {
 				overlay.addEventListener('click', () => {
 					overlay.classList.add('is-hidden');
+					stack?.classList.remove('is-obscured');
 					document.dispatchEvent(new CustomEvent('waffler:enter'));
-					window.setTimeout(() => overlay.remove(), 450);
+					window.setTimeout(() => overlay.remove(), 480);
 				});
 			}
 		</script>
@@ -36,23 +38,62 @@ import { profile } from '../config/profile';
 }
 
 <style>
+	.card-stack {
+		transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.card-stack.is-obscured {
+		opacity: 0;
+		transform: scale(0.97);
+		pointer-events: none;
+	}
+
 	.enter-overlay {
 		position: fixed;
 		inset: 0;
-		z-index: 50;
+		z-index: 30;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		border: none;
-		background: rgba(14, 11, 18, 0.72);
-		-webkit-backdrop-filter: blur(22px);
-		backdrop-filter: blur(22px);
+		background-color: rgba(18, 13, 18, 0.58);
+		box-shadow: inset 0 0 160px rgba(8, 6, 10, 0.72);
+		-webkit-backdrop-filter: blur(10px);
+		backdrop-filter: blur(10px);
 		color: #ffffff;
-		font-size: 1.15rem;
+		font-size: clamp(1.6rem, 4vw, 2.25rem);
 		font-weight: 500;
 		letter-spacing: 0.14em;
+		padding-left: 0.14em;
 		cursor: pointer;
-		transition: opacity 0.42s ease, visibility 0.42s ease;
+		transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+	}
+
+	.enter-overlay::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.085'/%3E%3C/svg%3E");
+		pointer-events: none;
+	}
+
+	.enter-overlay span {
+		position: relative;
+		z-index: 1;
+		text-shadow:
+			0 0 14px rgba(210, 234, 255, 0.32),
+			0 2px 12px rgba(0, 0, 0, 0.5);
+		animation: enterPulse 2.8s ease-in-out infinite;
+	}
+
+	@keyframes enterPulse {
+		0%,
+		100% {
+			opacity: 0.82;
+		}
+		50% {
+			opacity: 1;
+		}
 	}
 
 	.enter-overlay.is-hidden {
