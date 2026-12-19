@@ -31,7 +31,7 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 				decoding="async"
 				data-discord-avatar
 			/>
-			<span class="status-dot offline" data-discord-dot aria-hidden="true"></span>
+			<span class="status-dot dnd" data-discord-dot aria-hidden="true"></span>
 		</div>
 
 		<div class="discord-meta">
@@ -177,7 +177,7 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 						if (nextName) nameEl.textContent = nextName;
 					}
 
-					const statusKey = discordStatus ?? 'offline';
+					const statusKey = discordStatus ?? 'dnd';
 					if (dotEl) {
 						dotEl.classList.remove('online', 'idle', 'dnd', 'offline');
 						dotEl.classList.add(statusKey);
@@ -254,13 +254,13 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 
 	.status-dot {
 		position: absolute;
-		right: -1px;
-		bottom: -1px;
-		width: 13px;
-		height: 13px;
+		right: 0;
+		bottom: 0;
+		width: 15px;
+		height: 15px;
 		border-radius: 50%;
 		border: 2.5px solid rgba(46, 41, 49, 0.92);
-		background: #80848e;
+		background: #f23f43;
 	}
 
 	.status-dot.online {
@@ -273,6 +273,18 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 
 	.status-dot.dnd {
 		background: #f23f43;
+	}
+
+	.status-dot.dnd::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 7px;
+		height: 3px;
+		border-radius: 999px;
+		background: rgba(46, 41, 49, 0.95);
+		transform: translate(-50%, -50%);
 	}
 
 	.status-dot.offline {
