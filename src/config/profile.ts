@@ -12,12 +12,13 @@ export type TrackPreset = 'golden-hour' | 'still-waters' | 'warm-dusk';
 
 export interface Track {
 	title: string;
-	artist: string;
+	artist?: string;
 	cover: string;
 	duration: number;
-	preset: TrackPreset;
-	/** Optional path to an audio file in /public (e.g. '/audio/song.mp3'). Uses built-in Web Audio synth when omitted. */
+	/** Path to an audio file in /public (e.g. '/audio/song.opus'). Uses built-in Web Audio synth when omitted. */
 	src?: string;
+	/** Optional built-in Web Audio synth preset used when `src` is omitted. */
+	preset?: TrackPreset;
 }
 
 export interface BackgroundConfig {
@@ -107,25 +108,28 @@ export const profile: ProfileConfig = {
 	],
 	tracks: [
 		{
-			title: 'Golden Hour',
-			artist: 'Ambient Piano',
+			title: 'I Vow to Thee My Country',
 			cover: '/images/cover.jpg',
-			duration: 204,
-			preset: 'golden-hour',
+			duration: 173,
+			src: '/audio/I%20Vow%20to%20Thee%20My%20Country.opus',
 		},
 		{
-			title: 'Still Waters',
-			artist: 'Ambient Piano',
+			title: 'Auld Lang Syne',
 			cover: '/images/cover.jpg',
-			duration: 186,
-			preset: 'still-waters',
+			duration: 175,
+			src: '/audio/Auld%20Lang%20Syne.opus',
 		},
 		{
-			title: 'Warm Dusk',
-			artist: 'Ambient Piano',
+			title: 'Jacks the Lad',
 			cover: '/images/cover.jpg',
-			duration: 220,
-			preset: 'warm-dusk',
+			duration: 130,
+			src: '/audio/Jacks%20the%20Lad.opus',
+		},
+		{
+			title: 'Crown Imperial',
+			cover: '/images/cover.jpg',
+			duration: 413,
+			src: '/audio/Crown%20Imperial.opus',
 		},
 	],
 	showViews: true,

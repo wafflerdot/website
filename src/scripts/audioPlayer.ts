@@ -288,7 +288,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 		const dest = masterGain;
 		if (!ctx || !dest || !isPlaying || ctx.state !== 'running') return;
 
-		const preset = SYNTH_PRESETS[currentTrack().preset] ?? SYNTH_PRESETS['golden-hour'];
+		const presetKey = currentTrack().preset ?? 'golden-hour';
+		const preset = SYNTH_PRESETS[presetKey] ?? SYNTH_PRESETS['golden-hour'];
 		const chord = preset.chords[chordStep % preset.chords.length]!;
 		chordStep += 1;
 
@@ -317,7 +318,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 		const ctx = ensureAudioContext();
 		if (!ctx) return;
 
-		const preset = SYNTH_PRESETS[currentTrack().preset] ?? SYNTH_PRESETS['golden-hour'];
+		const presetKey = currentTrack().preset ?? 'golden-hour';
+		const preset = SYNTH_PRESETS[presetKey] ?? SYNTH_PRESETS['golden-hour'];
 		chordStep = Math.floor(elapsed / preset.stepSeconds) % preset.chords.length;
 
 		const begin = (): void => {
@@ -424,9 +426,11 @@ export function initMusicPlayer(root: HTMLElement): void {
 			stopSynthNodes();
 			ensureTrackAudioSource();
 			if (audio.readyState >= 1) {
-				audio.currentTime = elapsed;
+				if (Math.abs(audio.currentTime - elapsed) > 0.15) {
+					audio.currentTime = elapsed;
+				}
 				pendingSeek = null;
-			} else {
+			} else if (elapsed > 0) {
 				pendingSeek = elapsed;
 			}
 			void audio.play().catch(() => {
@@ -473,7 +477,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 				pendingSeek = clamped;
 			}
 		} else {
-			const preset = SYNTH_PRESETS[track.preset] ?? SYNTH_PRESETS['golden-hour'];
+			const presetKey = track.preset ?? 'golden-hour';
+			const preset = SYNTH_PRESETS[presetKey] ?? SYNTH_PRESETS['golden-hour'];
 			chordStep = Math.floor(elapsed / preset.stepSeconds) % preset.chords.length;
 			if (isPlaying && restartSynthNow) {
 				startSynthLoop();
@@ -578,6 +583,12 @@ export function initMusicPlayer(root: HTMLElement): void {
 				elapsed = audio.currentTime;
 				pendingSeek = null;
 			}
+			renderTime(audio.currentTime);
+		}
+	});
+
+	audio.addEventListener('durationchange', () => {
+		if (currentTrack().src && !isDragging) {
 			renderTime(audio.currentTime);
 		}
 	});
