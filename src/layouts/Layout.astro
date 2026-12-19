@@ -70,6 +70,7 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 				)
 			}
 			<div class="bg-vignette"></div>
+			<div class="bg-sunbeam"></div>
 			<div class="ambient-motes">
 				<span class="mote m1"></span>
 				<span class="mote m2"></span>
@@ -79,6 +80,14 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 				<span class="mote m6"></span>
 				<span class="mote m7"></span>
 				<span class="mote m8"></span>
+				<span class="mote m9"></span>
+				<span class="mote m10"></span>
+				<span class="mote m11"></span>
+				<span class="mote m12"></span>
+				<span class="mote m13"></span>
+				<span class="mote m14"></span>
+				<span class="mote m15"></span>
+				<span class="mote m16"></span>
 			</div>
 		</div>
 
@@ -109,16 +118,16 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 		object-position: center;
 		transform: scale(1.06);
 		filter: blur(var(--bg-blur)) brightness(var(--bg-brightness)) saturate(1.06);
-		animation: bgDrift 28s ease-in-out infinite alternate;
+		animation: bgDrift 14s ease-in-out infinite alternate;
 		will-change: transform;
 	}
 
 	@keyframes bgDrift {
 		0% {
-			transform: scale(1.06) translate3d(0%, 0%, 0);
+			transform: scale(1.06) translate3d(1%, 0.6%, 0);
 		}
 		100% {
-			transform: scale(1.11) translate3d(-1.2%, -0.8%, 0);
+			transform: scale(1.13) translate3d(-1.8%, -1.2%, 0);
 		}
 	}
 
@@ -131,6 +140,29 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 		pointer-events: none;
 	}
 
+	.bg-sunbeam {
+		position: absolute;
+		inset: -20%;
+		background:
+			radial-gradient(ellipse 46% 38% at 32% 30%, rgba(255, 214, 158, 0.16) 0%, rgba(255, 214, 158, 0) 70%),
+			radial-gradient(ellipse 42% 36% at 72% 64%, rgba(255, 190, 142, 0.12) 0%, rgba(255, 190, 142, 0) 72%);
+		mix-blend-mode: screen;
+		pointer-events: none;
+		animation: sunbeamSway 11s ease-in-out infinite alternate;
+		will-change: transform, opacity;
+	}
+
+	@keyframes sunbeamSway {
+		0% {
+			transform: translate3d(-3%, -2%, 0) scale(0.98);
+			opacity: 0.55;
+		}
+		100% {
+			transform: translate3d(4%, 3%, 0) scale(1.06);
+			opacity: 0.95;
+		}
+	}
+
 	.ambient-motes {
 		position: absolute;
 		inset: 0;
@@ -140,46 +172,56 @@ const { type: bgType, src: bgSrc, blurPx, brightness } = profile.background;
 
 	.mote {
 		position: absolute;
-		bottom: -16px;
+		bottom: -18px;
 		border-radius: 50%;
-		background: radial-gradient(circle, rgba(255, 240, 214, 0.85) 0%, rgba(255, 214, 165, 0) 70%);
+		background: radial-gradient(circle, rgba(255, 245, 224, 0.95) 0%, rgba(255, 214, 160, 0.45) 45%, rgba(255, 214, 160, 0) 72%);
+		box-shadow: 0 0 10px rgba(255, 224, 178, 0.4);
 		opacity: 0;
 		animation: moteRise linear infinite;
 		will-change: transform, opacity;
 	}
 
-	.m1 { left: 12%; width: 5px; height: 5px; animation-duration: 19s; animation-delay: -2s; }
-	.m2 { left: 24%; width: 7px; height: 7px; animation-duration: 24s; animation-delay: -11s; }
-	.m3 { left: 37%; width: 4px; height: 4px; animation-duration: 17s; animation-delay: -6s; }
-	.m4 { left: 52%; width: 6px; height: 6px; animation-duration: 22s; animation-delay: -15s; }
-	.m5 { left: 64%; width: 4px; height: 4px; animation-duration: 18s; animation-delay: -4s; }
-	.m6 { left: 76%; width: 7px; height: 7px; animation-duration: 26s; animation-delay: -19s; }
-	.m7 { left: 85%; width: 5px; height: 5px; animation-duration: 21s; animation-delay: -9s; }
-	.m8 { left: 93%; width: 4px; height: 4px; animation-duration: 16s; animation-delay: -13s; }
+	.m1  { left: 6%;  width: 7px;  height: 7px;  animation-duration: 11s; animation-delay: -1s; }
+	.m2  { left: 13%; width: 10px; height: 10px; animation-duration: 14s; animation-delay: -7s; }
+	.m3  { left: 19%; width: 5px;  height: 5px;  animation-duration: 9.5s; animation-delay: -4s; }
+	.m4  { left: 26%; width: 8px;  height: 8px;  animation-duration: 13s; animation-delay: -10s; }
+	.m5  { left: 33%; width: 6px;  height: 6px;  animation-duration: 10.5s; animation-delay: -2.5s; }
+	.m6  { left: 40%; width: 9px;  height: 9px;  animation-duration: 15s; animation-delay: -12s; }
+	.m7  { left: 47%; width: 5px;  height: 5px;  animation-duration: 8.8s; animation-delay: -5.5s; }
+	.m8  { left: 54%; width: 8px;  height: 8px;  animation-duration: 12.5s; animation-delay: -8.5s; }
+	.m9  { left: 60%; width: 11px; height: 11px; animation-duration: 14.5s; animation-delay: -3.2s; }
+	.m10 { left: 67%; width: 6px;  height: 6px;  animation-duration: 10s; animation-delay: -6.8s; }
+	.m11 { left: 73%; width: 9px;  height: 9px;  animation-duration: 13.5s; animation-delay: -11.4s; }
+	.m12 { left: 79%; width: 5px;  height: 5px;  animation-duration: 9.2s; animation-delay: -1.8s; }
+	.m13 { left: 84%; width: 8px;  height: 8px;  animation-duration: 12s; animation-delay: -9.1s; }
+	.m14 { left: 89%; width: 10px; height: 10px; animation-duration: 14.2s; animation-delay: -4.9s; }
+	.m15 { left: 94%; width: 6px;  height: 6px;  animation-duration: 10.8s; animation-delay: -7.6s; }
+	.m16 { left: 44%; width: 7px;  height: 7px;  animation-duration: 11.6s; animation-delay: -0.6s; }
 
 	@keyframes moteRise {
 		0% {
-			transform: translate3d(0, 0, 0) scale(0.8);
+			transform: translate3d(0, 0, 0) scale(0.75);
 			opacity: 0;
 		}
-		18% {
-			opacity: 0.45;
+		14% {
+			opacity: 0.72;
 		}
-		55% {
-			transform: translate3d(18px, -55vh, 0) scale(1.05);
-			opacity: 0.32;
+		50% {
+			transform: translate3d(26px, -54vh, 0) scale(1.1);
+			opacity: 0.56;
 		}
-		85% {
-			opacity: 0.16;
+		84% {
+			opacity: 0.34;
 		}
 		100% {
-			transform: translate3d(-12px, -108vh, 0) scale(0.75);
+			transform: translate3d(-18px, -108vh, 0) scale(0.75);
 			opacity: 0;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.ambient-motes {
+		.ambient-motes,
+		.bg-sunbeam {
 			display: none;
 		}
 	}
