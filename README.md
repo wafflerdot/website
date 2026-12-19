@@ -1,43 +1,66 @@
-# Astro Starter Kit: Minimal
+# waffler.win
+
+Personal bio-link site built with Astro and deployed as static assets on Cloudflare Workers.
+
+## Stack
+
+- Astro 7 (`output: 'static'`)
+- Plain CSS and TypeScript (no UI framework)
+- Cloudflare Workers static assets (`wrangler.jsonc`)
+
+## Development
+
+Requires Node.js `>= 22.23.4`.
 
 ```sh
-npm create astro@latest -- --template minimal
+npm install
+npm run dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+Available scripts:
 
-## 🚀 Project Structure
+| Command           | Description                                        |
+| ----------------- | -------------------------------------------------- |
+| `npm run dev`     | Start local dev server at `http://localhost:4321`  |
+| `npm run build`   | Build static output into `./dist/`                 |
+| `npm run preview` | Preview the production build locally               |
+| `npm run deploy`  | Build and deploy to Cloudflare Workers via Wrangler |
 
-Inside of your Astro project, you'll see the following folders and files:
+## Project Structure
 
 ```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+public/
+  audio/          .opus tracks for the music player
+  images/         background, avatar, and track cover assets
+src/
+  config/
+    profile.ts    profile text, links, Discord settings, and playlist
+  components/
+    ProfileCard.astro
+    DiscordCard.astro
+    SocialIcons.astro
+    MusicPlayer.astro
+  layouts/
+    Layout.astro  page shell, metadata, and animated backdrop
+  pages/
+    index.astro
+    404.astro
+  scripts/
+    audioPlayer.ts
+  styles/
+    global.css
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+## Configuration
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+Most site content lives in `src/config/profile.ts`:
 
-Any static assets, like images, can be placed in the `public/` directory.
+- Profile display name, bio, location, avatar, and website link
+- Background image/video path, blur, and brightness
+- Discord profile link, custom avatar, and optional Lanyard status lookup
+- Social links (Discord, Twitch, GitHub, Steam)
+- Audio track list (`public/audio/`), autoplay toggle, and optional `clickToEnter` overlay
 
-## 🧞 Commands
+## License
 
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+BSD 3-Clause. See [LICENCE](LICENCE).
