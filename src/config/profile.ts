@@ -20,8 +20,8 @@ export interface Track {
 export interface BackgroundConfig {
 	type: 'image' | 'video';
 	src: string;
-	blurPx: number;
-	brightness: number;
+	blurPx?: number;
+	brightness?: number;
 }
 
 export interface DiscordConfig {
@@ -70,9 +70,9 @@ export const profile: ProfileConfig = {
 	fallbackAvatar: '/images/default-avatar.svg',
 	background: {
 		type: 'image',
-		src: '/images/background.jpg',
-		blurPx: 6,
-		brightness: 0.72,
+		src: '/images/background.webp',
+		blurPx: 0,
+		brightness: 1,
 	},
 	discord: {
 		userId: '757284149793914900',
@@ -80,7 +80,7 @@ export const profile: ProfileConfig = {
 		handle: '@wafflerdot',
 		url: 'https://discord.com/users/757284149793914900',
 		avatar: '/images/wafflerdot.gif',
-		useLanyard: true,
+		useLanyard: false,
 	},
 	socials: [
 		{
