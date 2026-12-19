@@ -8,17 +8,13 @@ export interface SocialLink {
 	glow: string;
 }
 
-export type TrackPreset = 'golden-hour' | 'still-waters' | 'warm-dusk';
-
 export interface Track {
 	title: string;
 	artist?: string;
 	cover: string;
 	duration: number;
-	/** Path to an audio file in /public (e.g. '/audio/song.opus'). Uses built-in Web Audio synth when omitted. */
-	src?: string;
-	/** Optional built-in Web Audio synth preset used when `src` is omitted. */
-	preset?: TrackPreset;
+	/** Path to an audio file in /public (e.g. '/audio/song.opus'). */
+	src: string;
 }
 
 export interface BackgroundConfig {
@@ -108,25 +104,25 @@ export const profile: ProfileConfig = {
 	],
 	tracks: [
 		{
-			title: 'I Vow to Thee My Country',
+			title: 'I Vow to Thee My Country - Gustav Holst',
 			cover: '/images/union-flag-square.webp',
 			duration: 173,
 			src: '/audio/I%20Vow%20to%20Thee%20My%20Country.opus',
 		},
 		{
-			title: 'Auld Lang Syne',
+			title: 'Auld Lang Syne - Robert Burns',
 			cover: '/images/union-flag-square.webp',
 			duration: 175,
 			src: '/audio/Auld%20Lang%20Syne.opus',
 		},
 		{
-			title: 'Jacks the Lad',
+			title: 'Jack\'s the Lad - Fantasia on British Sea Songs',
 			cover: '/images/union-flag-square.webp',
 			duration: 130,
 			src: '/audio/Jacks%20the%20Lad.opus',
 		},
 		{
-			title: 'Crown Imperial',
+			title: 'Crown Imperial - Gustav Holst',
 			cover: '/images/union-flag-square.webp',
 			duration: 413,
 			src: '/audio/Crown%20Imperial.opus',

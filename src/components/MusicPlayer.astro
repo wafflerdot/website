@@ -29,8 +29,8 @@ const serializedTracks = JSON.stringify(profile.tracks);
 	<div class="volume-slider-wrap">
 		<div class="range-shell volume-shell" data-volume-shell>
 			<div class="range-track" aria-hidden="true">
-				<div class="range-fill" data-volume-fill></div>
-				<div class="range-thumb" data-volume-thumb></div>
+				<div class="range-fill" style="width: 35%;" data-volume-fill></div>
+				<div class="range-thumb" style="left: 35%;" data-volume-thumb></div>
 			</div>
 			<input
 				type="range"
@@ -38,7 +38,7 @@ const serializedTracks = JSON.stringify(profile.tracks);
 				min="0"
 				max="100"
 				step="1"
-				value="45"
+				value="35"
 				aria-label="Volume"
 				data-volume-slider
 			/>

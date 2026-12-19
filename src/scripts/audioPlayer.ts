@@ -1,46 +1,6 @@
-import type { Track, TrackPreset } from '../config/profile';
+import type { Track } from '../config/profile';
 
-interface PresetDef {
-	chords: number[][];
-	stepSeconds: number;
-	padBaseGain: number;
-}
-
-const SYNTH_PRESETS: Record<TrackPreset, PresetDef> = {
-	'golden-hour': {
-		// Warm Fmaj7 -> Cadd9 -> Dm7 -> Bbmaj7 inspired felt-piano harmonies
-		chords: [
-			[174.61, 220.0, 261.63, 329.63, 440.0],
-			[130.81, 196.0, 261.63, 293.66, 392.0],
-			[146.83, 220.0, 261.63, 349.23, 440.0],
-			[116.54, 174.61, 233.08, 293.66, 349.23],
-		],
-		stepSeconds: 4.5,
-		padBaseGain: 0.045,
-	},
-	'still-waters': {
-		// Calm Am9 -> Fmaj7 -> G6 -> Cmaj7 progression
-		chords: [
-			[110.0, 164.81, 246.94, 261.63, 329.63],
-			[174.61, 220.0, 261.63, 329.63, 392.0],
-			[196.0, 246.94, 293.66, 329.63, 392.0],
-			[130.81, 196.0, 246.94, 329.63, 392.0],
-		],
-		stepSeconds: 5.0,
-		padBaseGain: 0.04,
-	},
-	'warm-dusk': {
-		// Nostalgic Dmaj7 -> Bm7 -> Gmaj7 -> A6sus4 progression
-		chords: [
-			[146.83, 220.0, 277.18, 369.99, 440.0],
-			[123.47, 185.0, 220.0, 293.66, 369.99],
-			[196.0, 246.94, 293.66, 369.99, 493.88],
-			[110.0, 164.81, 220.0, 293.66, 369.99],
-		],
-		stepSeconds: 4.8,
-		padBaseGain: 0.042,
-	},
-};
+const DEFAULT_VOLUME = 0.35;
 
 function formatTime(seconds: number): string {
 	const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -92,31 +52,22 @@ export function initMusicPlayer(root: HTMLElement): void {
 	let isPlaying = false;
 	let isDragging = false;
 	let isMuted = false;
-	let volume = 0.45;
+	let volume = DEFAULT_VOLUME;
 	let elapsed = 0;
 	let pendingSeek: number | null = null;
-	let lastFrameTime = 0;
 	let rafId: number | null = null;
 	let userManuallyPaused = false;
 	let unlockArmed = false;
-
-	// Ambient Web Audio synth state
-	let audioCtx: AudioContext | null = null;
-	let masterGain: GainNode | null = null;
-	let chordTimer: number | null = null;
-	const activeNodes: Set<AudioNode> = new Set();
-	let chordStep = 0;
 
 	function currentTrack(): Track {
 		return tracks[currentIndex] ?? tracks[0]!;
 	}
 
 	function activeDuration(): number {
-		const track = currentTrack();
-		if (track.src && Number.isFinite(audio.duration) && audio.duration > 0) {
+		if (Number.isFinite(audio.duration) && audio.duration > 0) {
 			return audio.duration;
 		}
-		return track.duration;
+		return currentTrack().duration;
 	}
 
 	function setRangeVisual(
@@ -140,9 +91,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 		const effective = isMuted ? 0 : volume;
 		audio.volume = effective;
 		audio.muted = isMuted;
-		if (masterGain && audioCtx) {
-			masterGain.gain.setTargetAtTime(effective * 0.75, audioCtx.currentTime, 0.04);
-		}
 		setRangeVisual(volumeEl, volumeFillEl, volumeThumbEl, effective, 100, true);
 		if (volumePill) {
 			volumePill.dataset.muted = String(isMuted || volume === 0);
@@ -173,7 +121,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	function ensureTrackAudioSource(): void {
 		const track = currentTrack();
-		if (!track.src) return;
 		const resolved = new URL(track.src, window.location.origin).href;
 		if (audio.src !== resolved) {
 			audio.src = track.src;
@@ -190,159 +137,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 		renderTime(elapsed);
 	}
 
-	function ensureAudioContext(): AudioContext | null {
-		if (audioCtx) return audioCtx;
-		const AudioCtxCtor =
-			window.AudioContext ??
-			(window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-		if (!AudioCtxCtor) return null;
-		try {
-			const ctx = new AudioCtxCtor();
-			const gain = ctx.createGain();
-			gain.gain.value = (isMuted ? 0 : volume) * 0.75;
-			gain.connect(ctx.destination);
-			audioCtx = ctx;
-			masterGain = gain;
-			return ctx;
-		} catch {
-			return null;
-		}
-	}
-
-	function stopSynthNodes(): void {
-		if (chordTimer !== null) {
-			window.clearInterval(chordTimer);
-			chordTimer = null;
-		}
-		for (const node of activeNodes) {
-			try {
-				if (node instanceof OscillatorNode) {
-					node.stop();
-				}
-				node.disconnect();
-			} catch {
-				// Ignore already-stopped nodes.
-			}
-		}
-		activeNodes.clear();
-	}
-
-	function playFeltNote(
-		ctx: AudioContext,
-		dest: AudioNode,
-		freq: number,
-		startTime: number,
-		duration: number,
-		peakGain: number
-	): void {
-		const osc = ctx.createOscillator();
-		const overtone = ctx.createOscillator();
-		const filter = ctx.createBiquadFilter();
-		const env = ctx.createGain();
-
-		osc.type = 'triangle';
-		osc.frequency.setValueAtTime(freq, startTime);
-
-		overtone.type = 'sine';
-		overtone.frequency.setValueAtTime(freq * 2, startTime);
-
-		const overtoneGain = ctx.createGain();
-		overtoneGain.gain.setValueAtTime(0.18, startTime);
-
-		filter.type = 'lowpass';
-		filter.frequency.setValueAtTime(Math.min(1800, freq * 3.8), startTime);
-		filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.4), startTime + duration);
-
-		env.gain.setValueAtTime(0.0001, startTime);
-		env.gain.linearRampToValueAtTime(peakGain, startTime + 0.045);
-		env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-		osc.connect(filter);
-		overtone.connect(overtoneGain);
-		overtoneGain.connect(filter);
-		filter.connect(env);
-		env.connect(dest);
-
-		activeNodes.add(osc);
-		activeNodes.add(overtone);
-		activeNodes.add(overtoneGain);
-		activeNodes.add(filter);
-		activeNodes.add(env);
-
-		osc.start(startTime);
-		overtone.start(startTime);
-		osc.stop(startTime + duration + 0.05);
-		overtone.stop(startTime + duration + 0.05);
-
-		osc.onended = () => {
-			activeNodes.delete(osc);
-			activeNodes.delete(overtone);
-			activeNodes.delete(overtoneGain);
-			activeNodes.delete(filter);
-			activeNodes.delete(env);
-		};
-	}
-
-	function scheduleChord(): void {
-		const ctx = audioCtx;
-		const dest = masterGain;
-		if (!ctx || !dest || !isPlaying || ctx.state !== 'running') return;
-
-		const presetKey = currentTrack().preset ?? 'golden-hour';
-		const preset = SYNTH_PRESETS[presetKey] ?? SYNTH_PRESETS['golden-hour'];
-		const chord = preset.chords[chordStep % preset.chords.length]!;
-		chordStep += 1;
-
-		const now = ctx.currentTime;
-		const len = preset.stepSeconds * 1.15;
-
-		chord.forEach((freq, idx) => {
-			const offset = idx * 0.14;
-			const gain = idx === 0 ? preset.padBaseGain * 1.1 : preset.padBaseGain * 0.72;
-			playFeltNote(ctx, dest, freq, now + offset, len, gain);
-		});
-
-		const shimmer = chord[chord.length - 1] ?? 440;
-		playFeltNote(
-			ctx,
-			dest,
-			shimmer * 2,
-			now + preset.stepSeconds * 0.48,
-			preset.stepSeconds * 0.9,
-			preset.padBaseGain * 0.42
-		);
-	}
-
-	function startSynthLoop(): void {
-		stopSynthNodes();
-		const ctx = ensureAudioContext();
-		if (!ctx) return;
-
-		const presetKey = currentTrack().preset ?? 'golden-hour';
-		const preset = SYNTH_PRESETS[presetKey] ?? SYNTH_PRESETS['golden-hour'];
-		chordStep = Math.floor(elapsed / preset.stepSeconds) % preset.chords.length;
-
-		const begin = (): void => {
-			if (!isPlaying || currentTrack().src) return;
-			stopSynthNodes();
-			scheduleChord();
-			chordTimer = window.setInterval(scheduleChord, preset.stepSeconds * 1000);
-		};
-
-		if (ctx.state === 'running') {
-			begin();
-		} else {
-			void ctx
-				.resume()
-				.then(() => {
-					if (ctx.state === 'running') {
-						begin();
-					}
-				})
-				.catch(() => {});
-		}
-	}
-
 	function stopProgressLoop(): void {
 		if (rafId !== null) {
 			window.cancelAnimationFrame(rafId);
@@ -350,32 +144,15 @@ export function initMusicPlayer(root: HTMLElement): void {
 		}
 	}
 
-	function tick(now: number): void {
+	function tick(): void {
 		if (!isPlaying) {
 			rafId = null;
 			return;
 		}
 
-		const track = currentTrack();
-		if (track.src) {
-			if (!isDragging) {
-				elapsed = audio.currentTime;
-				renderTime(elapsed);
-			}
-		} else {
-			if (lastFrameTime === 0) {
-				lastFrameTime = now;
-			}
-			const delta = Math.min(0.25, Math.max(0, (now - lastFrameTime) / 1000));
-			lastFrameTime = now;
-			if (!isDragging) {
-				elapsed += delta;
-				if (elapsed >= track.duration) {
-					advanceTrack(1, true);
-					return;
-				}
-				renderTime(elapsed);
-			}
+		if (!isDragging) {
+			elapsed = audio.currentTime;
+			renderTime(elapsed);
 		}
 
 		rafId = window.requestAnimationFrame(tick);
@@ -383,7 +160,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	function startProgressLoop(): void {
 		stopProgressLoop();
-		lastFrameTime = 0;
 		rafId = window.requestAnimationFrame(tick);
 	}
 
@@ -416,35 +192,29 @@ export function initMusicPlayer(root: HTMLElement): void {
 	}
 
 	function playCurrent(): void {
-		const track = currentTrack();
 		userManuallyPaused = false;
 		disarmAutoplayUnlock();
 		isPlaying = true;
 		updatePlayStateUI();
 
-		if (track.src) {
-			stopSynthNodes();
-			ensureTrackAudioSource();
-			if (audio.readyState >= 1) {
-				if (Math.abs(audio.currentTime - elapsed) > 0.15) {
-					audio.currentTime = elapsed;
-				}
-				pendingSeek = null;
-			} else if (elapsed > 0) {
-				pendingSeek = elapsed;
+		ensureTrackAudioSource();
+		if (audio.readyState >= 1) {
+			if (Math.abs(audio.currentTime - elapsed) > 0.15) {
+				audio.currentTime = elapsed;
 			}
-			void audio.play().catch(() => {
-				isPlaying = false;
-				updatePlayStateUI();
-				stopProgressLoop();
-				if (autoplayEnabled && !userManuallyPaused) {
-					armAutoplayUnlock();
-				}
-			});
-		} else {
-			audio.pause();
-			startSynthLoop();
+			pendingSeek = null;
+		} else if (elapsed > 0) {
+			pendingSeek = elapsed;
 		}
+
+		void audio.play().catch(() => {
+			isPlaying = false;
+			updatePlayStateUI();
+			stopProgressLoop();
+			if (autoplayEnabled && !userManuallyPaused) {
+				armAutoplayUnlock();
+			}
+		});
 
 		startProgressLoop();
 	}
@@ -458,31 +228,19 @@ export function initMusicPlayer(root: HTMLElement): void {
 		updatePlayStateUI();
 		stopProgressLoop();
 		audio.pause();
-		stopSynthNodes();
 	}
 
-	function seekTo(targetSeconds: number, restartSynthNow: boolean): void {
+	function seekTo(targetSeconds: number): void {
 		const total = activeDuration();
 		const clamped = Math.max(0, Math.min(total, Number.isFinite(targetSeconds) ? targetSeconds : 0));
 		elapsed = clamped;
-		lastFrameTime = 0;
 
-		const track = currentTrack();
-		if (track.src) {
-			ensureTrackAudioSource();
-			if (audio.readyState >= 1) {
-				audio.currentTime = clamped;
-				pendingSeek = null;
-			} else {
-				pendingSeek = clamped;
-			}
+		ensureTrackAudioSource();
+		if (audio.readyState >= 1) {
+			audio.currentTime = clamped;
+			pendingSeek = null;
 		} else {
-			const presetKey = track.preset ?? 'golden-hour';
-			const preset = SYNTH_PRESETS[presetKey] ?? SYNTH_PRESETS['golden-hour'];
-			chordStep = Math.floor(elapsed / preset.stepSeconds) % preset.chords.length;
-			if (isPlaying && restartSynthNow) {
-				startSynthLoop();
-			}
+			pendingSeek = clamped;
 		}
 
 		renderTime(elapsed);
@@ -492,14 +250,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 		currentIndex = ((index % tracks.length) + tracks.length) % tracks.length;
 		elapsed = 0;
 		pendingSeek = null;
-		stopSynthNodes();
-		const track = currentTrack();
-		if (track.src) {
-			audio.src = track.src;
-			audio.currentTime = 0;
-		} else {
-			audio.pause();
-		}
+		audio.src = currentTrack().src;
+		audio.currentTime = 0;
 		renderTrackMeta();
 		if (autoplay) {
 			playCurrent();
@@ -514,81 +266,36 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	function attemptAutoplay(): void {
 		if (!autoplayEnabled || userManuallyPaused) return;
-		const track = currentTrack();
-
-		if (track.src) {
-			ensureTrackAudioSource();
-			void audio
-				.play()
-				.then(() => {
-					if (userManuallyPaused) {
-						audio.pause();
-						return;
-					}
-					isPlaying = true;
-					updatePlayStateUI();
-					startProgressLoop();
-				})
-				.catch(() => {
-					isPlaying = false;
-					updatePlayStateUI();
-					armAutoplayUnlock();
-				});
-			return;
-		}
-
-		const ctx = ensureAudioContext();
-		if (!ctx) return;
-
-		const startIfRunning = (): void => {
-			if (userManuallyPaused || isPlaying || ctx.state !== 'running') return;
-			disarmAutoplayUnlock();
-			isPlaying = true;
-			updatePlayStateUI();
-			startSynthLoop();
-			startProgressLoop();
-		};
-
-		if (ctx.state === 'running') {
-			startIfRunning();
-			return;
-		}
-
-		// Arm unlock immediately in case the browser blocks unmuted AudioContext before user gesture.
-		armAutoplayUnlock();
-		ctx.addEventListener(
-			'statechange',
-			() => {
-				if (ctx.state === 'running') {
-					startIfRunning();
-				}
-			},
-			{ once: true }
-		);
-
-		void ctx
-			.resume()
+		ensureTrackAudioSource();
+		void audio
+			.play()
 			.then(() => {
-				startIfRunning();
+				if (userManuallyPaused) {
+					audio.pause();
+					return;
+				}
+				isPlaying = true;
+				updatePlayStateUI();
+				startProgressLoop();
 			})
 			.catch(() => {
+				isPlaying = false;
+				updatePlayStateUI();
 				armAutoplayUnlock();
 			});
 	}
 
 	audio.addEventListener('loadedmetadata', () => {
-		if (currentTrack().src) {
-			if (pendingSeek !== null) {
-				audio.currentTime = Math.min(pendingSeek, activeDuration());
-				elapsed = audio.currentTime;
-				pendingSeek = null;
-			}
-			renderTime(audio.currentTime);
+		if (pendingSeek !== null) {
+			audio.currentTime = Math.min(pendingSeek, activeDuration());
+			elapsed = audio.currentTime;
+			pendingSeek = null;
 		}
+		renderTime(audio.currentTime);
 	});
 
 	audio.addEventListener('durationchange', () => {
-		if (currentTrack().src && !isDragging) {
+		if (!isDragging) {
 			renderTime(audio.currentTime);
 		}
 	});
@@ -607,7 +314,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	prevBtn?.addEventListener('click', () => {
 		if (elapsed > 3) {
-			seekTo(0, true);
+			seekTo(0);
 		} else {
 			advanceTrack(-1, isPlaying);
 		}
@@ -630,10 +337,9 @@ export function initMusicPlayer(root: HTMLElement): void {
 		const ratio = ratioFromPointer(seekShellEl, clientX);
 		const target = ratio * activeDuration();
 		if (commitAudio) {
-			seekTo(target, true);
+			seekTo(target);
 		} else {
 			elapsed = target;
-			lastFrameTime = 0;
 			renderTime(target, true);
 		}
 	}
@@ -675,7 +381,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 		if (event && seekShellEl) {
 			updateSeekFromClientX(event.clientX, true);
 		} else if (seekEl) {
-			seekTo((Number(seekEl.value) / 1000) * activeDuration(), true);
+			seekTo((Number(seekEl.value) / 1000) * activeDuration());
 		}
 	}
 
@@ -686,12 +392,12 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	seekEl?.addEventListener('input', () => {
 		const ratio = Number(seekEl.value) / 1000;
-		seekTo(ratio * activeDuration(), true);
+		seekTo(ratio * activeDuration());
 	});
 
 	seekEl?.addEventListener('change', () => {
 		const ratio = Number(seekEl.value) / 1000;
-		seekTo(ratio * activeDuration(), true);
+		seekTo(ratio * activeDuration());
 	});
 
 	let isDraggingVolume = false;
@@ -739,7 +445,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 	muteBtn?.addEventListener('click', () => {
 		if (isMuted || volume === 0) {
 			isMuted = false;
-			if (volume === 0) volume = 0.45;
+			if (volume === 0) volume = DEFAULT_VOLUME;
 		} else {
 			isMuted = true;
 		}
@@ -764,11 +470,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 		window.removeEventListener('pointerup', finishVolumeDrag);
 		window.removeEventListener('pointercancel', finishVolumeDrag);
 		pauseCurrent(false);
-		if (audioCtx) {
-			void audioCtx.close().catch(() => {});
-			audioCtx = null;
-			masterGain = null;
-		}
 	});
 
 	ensureTrackAudioSource();
