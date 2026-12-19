@@ -1,16 +1,63 @@
 ---
+import Layout from '../layouts/Layout.astro';
+import ProfileCard from '../components/ProfileCard.astro';
+import MusicPlayer from '../components/MusicPlayer.astro';
+import { profile } from '../config/profile';
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Layout title={profile.siteTitle} description={profile.siteDescription}>
+	{
+		profile.clickToEnter && (
+			<button type="button" class="enter-overlay" data-enter-overlay>
+				<span>click to enter...</span>
+			</button>
+		)
+	}
+
+	<main class="card-stack">
+		<ProfileCard />
+		<MusicPlayer />
+	</main>
+</Layout>
+
+{
+	profile.clickToEnter && (
+		<script>
+			const overlay = document.querySelector<HTMLButtonElement>('[data-enter-overlay]');
+			if (overlay) {
+				overlay.addEventListener('click', () => {
+					overlay.classList.add('is-hidden');
+					document.dispatchEvent(new CustomEvent('waffler:enter'));
+					window.setTimeout(() => overlay.remove(), 450);
+				});
+			}
+		</script>
+	)
+}
+
+<style>
+	.enter-overlay {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: none;
+		background: rgba(14, 11, 18, 0.72);
+		-webkit-backdrop-filter: blur(22px);
+		backdrop-filter: blur(22px);
+		color: #ffffff;
+		font-size: 1.15rem;
+		font-weight: 500;
+		letter-spacing: 0.14em;
+		cursor: pointer;
+		transition: opacity 0.42s ease, visibility 0.42s ease;
+	}
+
+	.enter-overlay.is-hidden {
+		opacity: 0;
+		visibility: hidden;
+		pointer-events: none;
+	}
+</style>

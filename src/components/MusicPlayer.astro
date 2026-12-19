@@ -1,0 +1,299 @@
+---
+import { profile } from '../config/profile';
+
+const firstTrack = profile.tracks[0];
+const initialDuration = firstTrack
+	? `${Math.floor(firstTrack.duration / 60)}:${String(firstTrack.duration % 60).padStart(2, '0')}`
+	: '0:00';
+const serializedTracks = JSON.stringify(profile.tracks);
+---
+
+<div class="volume-pill" data-volume-pill data-muted="false">
+	<button
+		type="button"
+		class="volume-btn"
+		aria-label="Mute audio"
+		data-volume-mute
+	>
+		<svg class="icon-vol-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M11 5 6 9H2v6h4l5 4V5Z" />
+			<path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+			<path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+		</svg>
+		<svg class="icon-vol-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M11 5 6 9H2v6h4l5 4V5Z" />
+			<path d="m22 9-6 6" />
+			<path d="m16 9 6 6" />
+		</svg>
+	</button>
+	<div class="volume-slider-wrap">
+		<input
+			type="range"
+			class="glass-range volume-slider"
+			min="0"
+			max="100"
+			value="45"
+			aria-label="Volume"
+			data-volume-slider
+		/>
+	</div>
+</div>
+
+<section
+	class="music-card glass-card"
+	aria-label="Music player"
+	data-music-player
+	data-tracks={serializedTracks}
+	data-playing="false"
+>
+	<img
+		class="album-cover"
+		src={firstTrack?.cover ?? '/images/cover.jpg'}
+		alt={firstTrack ? `${firstTrack.title} album art` : 'Album art'}
+		width="52"
+		height="52"
+		loading="eager"
+		decoding="async"
+		data-player-cover
+	/>
+
+	<div class="track-body">
+		<div class="track-title" data-player-title>{firstTrack?.title ?? 'Golden Hour'}</div>
+		<div class="progress-row">
+			<span class="time-label" data-player-current>0:00</span>
+			<input
+				type="range"
+				class="glass-range seek-bar"
+				min="0"
+				max="1000"
+				value="0"
+				aria-label="Seek track"
+				data-player-seek
+			/>
+			<span class="time-label" data-player-duration>{initialDuration}</span>
+		</div>
+	</div>
+
+	<div class="controls">
+		<button type="button" class="ctrl-btn" aria-label="Previous track" data-player-prev>
+			<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+				<path d="M6 6h2v12H6V6Zm3.5 6 8.5 6V6l-8.5 6Z" />
+			</svg>
+		</button>
+		<button type="button" class="ctrl-btn ctrl-play" aria-label="Play track" data-player-toggle>
+			<svg class="icon-play" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+				<path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+			</svg>
+			<svg class="icon-pause" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+				<path d="M6.5 5h4v14h-4V5Zm7 0h4v14h-4V5Z" />
+			</svg>
+		</button>
+		<button type="button" class="ctrl-btn" aria-label="Next track" data-player-next>
+			<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+				<path d="M16 6h2v12h-2V6ZM6 18l8.5-6L6 6v12Z" />
+			</svg>
+		</button>
+	</div>
+</section>
+
+<script>
+	import { initMusicPlayer } from '../scripts/audioPlayer';
+
+	const playerRoot = document.querySelector<HTMLElement>('[data-music-player]');
+	if (playerRoot) {
+		initMusicPlayer(playerRoot);
+	}
+</script>
+
+<style>
+	.volume-pill {
+		position: fixed;
+		top: 20px;
+		left: 20px;
+		z-index: 20;
+		display: inline-flex;
+		align-items: center;
+		height: 44px;
+		padding: 0 11px;
+		border-radius: 14px;
+		background-color: var(--glass-base);
+		background-image: var(--glass-bg);
+		border: 1px solid var(--glass-border);
+		box-shadow: inset 0 1px 0 var(--glass-highlight), 0 10px 28px rgba(0, 0, 0, 0.22);
+		-webkit-backdrop-filter: blur(18px) saturate(140%);
+		backdrop-filter: blur(18px) saturate(140%);
+	}
+
+	.volume-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: rgba(255, 255, 255, 0.92);
+		cursor: pointer;
+		flex-shrink: 0;
+		transition: color 0.16s ease, transform 0.16s ease;
+	}
+
+	.volume-btn:hover {
+		color: #ffffff;
+		transform: scale(1.06);
+	}
+
+	.volume-pill .icon-vol-off {
+		display: none;
+	}
+
+	.volume-pill[data-muted='true'] .icon-vol-on {
+		display: none;
+	}
+
+	.volume-pill[data-muted='true'] .icon-vol-off {
+		display: block;
+	}
+
+	.volume-slider-wrap {
+		display: flex;
+		align-items: center;
+		width: 0;
+		opacity: 0;
+		margin-left: 0;
+		overflow: hidden;
+		transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, margin-left 0.22s ease;
+	}
+
+	.volume-pill:hover .volume-slider-wrap,
+	.volume-pill:focus-within .volume-slider-wrap {
+		width: 88px;
+		opacity: 1;
+		margin-left: 10px;
+	}
+
+	.music-card {
+		width: var(--card-width);
+		padding: 13px 18px;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		animation-delay: 0.08s;
+	}
+
+	.album-cover {
+		width: 52px;
+		height: 52px;
+		flex-shrink: 0;
+		border-radius: 10px;
+		object-fit: cover;
+		box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+		border: 1px solid rgba(255, 255, 255, 0.14);
+	}
+
+	.track-body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.track-title {
+		font-size: 0.92rem;
+		font-weight: 600;
+		line-height: 1.25;
+		color: #ffffff;
+		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		text-align: left;
+	}
+
+	.progress-row {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+	}
+
+	.time-label {
+		font-size: 0.74rem;
+		font-weight: 500;
+		color: rgba(255, 255, 255, 0.8);
+		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+		font-variant-numeric: tabular-nums;
+		min-width: 28px;
+		flex-shrink: 0;
+	}
+
+	.controls {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		flex-shrink: 0;
+	}
+
+	.ctrl-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 30px;
+		height: 30px;
+		border: none;
+		border-radius: 8px;
+		background: transparent;
+		color: rgba(255, 255, 255, 0.88);
+		cursor: pointer;
+		transition: color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+	}
+
+	.ctrl-btn:hover,
+	.ctrl-btn:focus-visible {
+		color: #ffffff;
+		background: rgba(255, 255, 255, 0.12);
+		transform: scale(1.06);
+	}
+
+	.ctrl-play {
+		width: 32px;
+		height: 32px;
+	}
+
+	.music-card[data-playing='false'] .icon-pause {
+		display: none;
+	}
+
+	.music-card[data-playing='true'] .icon-play {
+		display: none;
+	}
+
+	@media (max-width: 480px) {
+		.volume-pill {
+			top: 14px;
+			left: 14px;
+			height: 40px;
+			padding: 0 9px;
+		}
+
+		.music-card {
+			padding: 12px 14px;
+			gap: 11px;
+		}
+
+		.album-cover {
+			width: 46px;
+			height: 46px;
+		}
+
+		.controls {
+			gap: 0;
+		}
+
+		.ctrl-btn {
+			width: 26px;
+			height: 26px;
+		}
+	}
+</style>

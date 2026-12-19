@@ -1,0 +1,375 @@
+---
+import { profile } from '../config/profile';
+
+const { userId, username, handle, url, useLanyard } = profile.discord;
+---
+
+<div
+	class="discord-card"
+	data-discord-card
+	data-user-id={userId}
+	data-username={username}
+	data-handle={handle}
+	data-use-lanyard={String(useLanyard)}
+	data-fallback-avatar={profile.fallbackAvatar}
+>
+	<a
+		class="discord-main"
+		href={url}
+		target="_blank"
+		rel="noopener noreferrer"
+		aria-label={`Open ${username}'s Discord profile`}
+	>
+		<div class="discord-avatar-wrap">
+			<img
+				class="discord-avatar"
+				src={profile.avatar}
+				alt={`${username} avatar`}
+				width="46"
+				height="46"
+				loading="eager"
+				decoding="async"
+				data-discord-avatar
+			/>
+			<span class="status-dot offline" data-discord-dot aria-hidden="true"></span>
+		</div>
+
+		<div class="discord-meta">
+			<span class="discord-name" data-discord-name>{username}</span>
+			<span class="discord-status" data-discord-status>{handle}</span>
+		</div>
+	</a>
+
+	<button
+		type="button"
+		class="copy-btn"
+		aria-label={`Copy Discord username ${username}`}
+		data-copy-btn
+		data-copy-value={username}
+		data-tooltip="Copy handle"
+	>
+		<svg class="icon-copy" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<rect x="9" y="9" width="13" height="13" rx="2.5"></rect>
+			<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+		</svg>
+		<svg class="icon-check" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M20 6 9 17l-5-5"></path>
+		</svg>
+	</button>
+</div>
+
+<script>
+	interface LanyardActivity {
+		type: number;
+		name: string;
+		state?: string;
+	}
+
+	interface LanyardPayload {
+		success: boolean;
+		data?: {
+			discord_status?: 'online' | 'idle' | 'dnd' | 'offline';
+			discord_user?: {
+				id: string;
+				username: string;
+				global_name?: string | null;
+				avatar?: string | null;
+			};
+			spotify?: {
+				song: string;
+				artist: string;
+			} | null;
+			activities?: LanyardActivity[];
+		};
+	}
+
+	const STATUS_LABELS: Record<'online' | 'idle' | 'dnd' | 'offline', string> = {
+		online: 'online',
+		idle: 'idle',
+		dnd: 'do not disturb',
+		offline: 'offline',
+	};
+
+	const cards = document.querySelectorAll<HTMLElement>('[data-discord-card]');
+
+	for (const card of cards) {
+		const userId = card.dataset.userId ?? '';
+		const defaultHandle = card.dataset.handle ?? '';
+		const useLanyard = card.dataset.useLanyard === 'true';
+		const fallbackAvatar = card.dataset.fallbackAvatar ?? '/images/default-avatar.svg';
+
+		const avatarEl = card.querySelector<HTMLImageElement>('[data-discord-avatar]');
+		const nameEl = card.querySelector<HTMLElement>('[data-discord-name]');
+		const statusEl = card.querySelector<HTMLElement>('[data-discord-status]');
+		const dotEl = card.querySelector<HTMLElement>('[data-discord-dot]');
+		const copyBtn = card.querySelector<HTMLButtonElement>('[data-copy-btn]');
+
+		if (avatarEl) {
+			avatarEl.addEventListener(
+				'error',
+				() => {
+					if (avatarEl.src !== new URL(fallbackAvatar, window.location.origin).href) {
+						avatarEl.src = fallbackAvatar;
+					}
+				},
+				{ once: true }
+			);
+			if (avatarEl.complete && avatarEl.naturalWidth === 0) {
+				avatarEl.src = fallbackAvatar;
+			}
+		}
+
+		if (copyBtn) {
+			let resetTimer: number | undefined;
+			copyBtn.addEventListener('click', async () => {
+				const value = copyBtn.dataset.copyValue ?? '';
+				let copied = false;
+				try {
+					await navigator.clipboard.writeText(value);
+					copied = true;
+				} catch {
+					const input = document.createElement('textarea');
+					input.value = value;
+					input.setAttribute('readonly', '');
+					input.style.position = 'fixed';
+					input.style.opacity = '0';
+					document.body.appendChild(input);
+					input.select();
+					try {
+						copied = document.execCommand('copy');
+					} catch {
+						copied = false;
+					}
+					input.remove();
+				}
+
+				if (copied) {
+					copyBtn.classList.add('copied');
+					copyBtn.dataset.tooltip = 'Copied!';
+					copyBtn.setAttribute('aria-label', `Copied ${value}`);
+					if (resetTimer !== undefined) window.clearTimeout(resetTimer);
+					resetTimer = window.setTimeout(() => {
+						copyBtn.classList.remove('copied');
+						copyBtn.dataset.tooltip = 'Copy handle';
+						copyBtn.setAttribute('aria-label', `Copy Discord username ${value}`);
+					}, 1800);
+				}
+			});
+		}
+
+		if (useLanyard && userId) {
+			void (async () => {
+				try {
+					const res = await fetch(`https://api.lanyard.rest/v1/users/${encodeURIComponent(userId)}`);
+					if (!res.ok) return;
+					const json = (await res.json()) as LanyardPayload;
+					if (!json.success || !json.data) return;
+
+					const { discord_status: discordStatus, discord_user: user, spotify, activities } = json.data;
+
+					if (user && user.avatar && avatarEl) {
+						const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
+						avatarEl.src = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
+					}
+
+					if (user && nameEl) {
+						const nextName = user.global_name?.trim() || user.username;
+						if (nextName) nameEl.textContent = nextName;
+					}
+
+					const statusKey = discordStatus ?? 'offline';
+					if (dotEl) {
+						dotEl.classList.remove('online', 'idle', 'dnd', 'offline');
+						dotEl.classList.add(statusKey);
+					}
+
+					if (statusEl) {
+						const customActivity = activities?.find((a) => a.type === 4 && a.state?.trim());
+						const playingActivity = activities?.find((a) => a.type === 0 && a.name.trim());
+
+						if (spotify?.song && spotify.artist) {
+							statusEl.textContent = `Listening to ${spotify.song} — ${spotify.artist}`;
+						} else if (playingActivity) {
+							statusEl.textContent = `Playing ${playingActivity.name}`;
+						} else if (customActivity?.state) {
+							statusEl.textContent = customActivity.state.trim();
+						} else {
+							statusEl.textContent = STATUS_LABELS[statusKey] || defaultHandle;
+						}
+					}
+				} catch {
+					// Keep default handle silently when Lanyard is unreachable or user isn't monitored.
+				}
+			})();
+		}
+	}
+</script>
+
+<style>
+	.discord-card {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		width: min(296px, 100%);
+		margin: 20px auto 0;
+		padding: 10px 12px 10px 13px;
+		border-radius: 16px;
+		background: rgba(255, 255, 255, 0.07);
+		border: 1px solid rgba(255, 255, 255, 0.13);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+		transition: background 0.2s ease, border-color 0.2s ease;
+	}
+
+	.discord-card:hover {
+		background: rgba(255, 255, 255, 0.105);
+		border-color: rgba(255, 255, 255, 0.22);
+	}
+
+	.discord-main {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-width: 0;
+		flex: 1;
+		text-align: left;
+		border-radius: 10px;
+	}
+
+	.discord-avatar-wrap {
+		position: relative;
+		flex-shrink: 0;
+		width: 46px;
+		height: 46px;
+	}
+
+	.discord-avatar {
+		width: 46px;
+		height: 46px;
+		border-radius: 50%;
+		object-fit: cover;
+		border: 1.5px solid rgba(255, 255, 255, 0.18);
+		background: rgba(255, 255, 255, 0.08);
+	}
+
+	.status-dot {
+		position: absolute;
+		right: -1px;
+		bottom: -1px;
+		width: 13px;
+		height: 13px;
+		border-radius: 50%;
+		border: 2.5px solid rgba(46, 41, 49, 0.92);
+		background: #80848e;
+	}
+
+	.status-dot.online {
+		background: #23a55a;
+	}
+
+	.status-dot.idle {
+		background: #f0b232;
+	}
+
+	.status-dot.dnd {
+		background: #f23f43;
+	}
+
+	.status-dot.offline {
+		background: #80848e;
+	}
+
+	.discord-meta {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+
+	.discord-name {
+		font-size: 0.95rem;
+		font-weight: 600;
+		line-height: 1.25;
+		color: #ffffff;
+		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.discord-status {
+		font-size: 0.78rem;
+		font-style: italic;
+		line-height: 1.3;
+		color: rgba(255, 255, 255, 0.76);
+		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.copy-btn {
+		position: relative;
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 32px;
+		height: 32px;
+		border: 1px solid transparent;
+		border-radius: 10px;
+		background: transparent;
+		color: rgba(255, 255, 255, 0.74);
+		cursor: pointer;
+		transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+	}
+
+	.copy-btn:hover,
+	.copy-btn:focus-visible {
+		color: #ffffff;
+		background: rgba(255, 255, 255, 0.12);
+		border-color: rgba(255, 255, 255, 0.16);
+	}
+
+	.copy-btn.copied {
+		color: #6ce89c;
+	}
+
+	.copy-btn .icon-check {
+		display: none;
+	}
+
+	.copy-btn.copied .icon-copy {
+		display: none;
+	}
+
+	.copy-btn.copied .icon-check {
+		display: block;
+	}
+
+	.copy-btn::after {
+		content: attr(data-tooltip);
+		position: absolute;
+		bottom: calc(100% + 8px);
+		left: 50%;
+		transform: translate(-50%, 3px);
+		padding: 3px 9px;
+		border-radius: 999px;
+		background: rgba(18, 15, 22, 0.85);
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		color: #ffffff;
+		font-size: 0.7rem;
+		font-weight: 500;
+		white-space: nowrap;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.16s ease, transform 0.16s ease;
+	}
+
+	.copy-btn:hover::after,
+	.copy-btn:focus-visible::after,
+	.copy-btn.copied::after {
+		opacity: 1;
+		transform: translate(-50%, 0);
+	}
+</style>
