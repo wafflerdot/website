@@ -126,7 +126,7 @@ const discordAvatar = avatar ?? profile.avatar;
 			let resetTimer: number | undefined;
 			copyBtn.addEventListener('click', async () => {
 				const value = copyBtn.dataset.copyValue ?? '';
-				let copied = false;
+				let copied: boolean;
 				try {
 					await navigator.clipboard.writeText(value);
 					copied = true;

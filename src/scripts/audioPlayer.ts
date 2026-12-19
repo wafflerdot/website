@@ -1,4 +1,4 @@
-import type { Track } from '../config/profile';
+import type {Track} from '../config/profile';
 
 const DEFAULT_VOLUME = 0.35;
 
@@ -405,8 +405,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	function updateVolumeFromClientX(clientX: number): void {
 		if (!volumeShellEl) return;
-		const ratio = ratioFromPointer(volumeShellEl, clientX);
-		volume = ratio;
+		volume = ratioFromPointer(volumeShellEl, clientX);
 		isMuted = volume === 0;
 		updateVolumeUI();
 	}
