@@ -1,4 +1,5 @@
 {
+  "packageManager": "npm@11.6.2",
   "name": "website",
   "type": "module",
   "version": "0.0.1",
@@ -16,6 +17,8 @@
     "astro": "^7.5.2"
   },
   "devDependencies": {
+    "@emnapi/core": "^2.0.0-beta.3",
+    "@emnapi/runtime": "^1.11.3",
     "wrangler": "^4.176.0"
   }
 }
