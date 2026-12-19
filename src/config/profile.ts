@@ -54,11 +54,11 @@ export interface ProfileConfig {
 
 export const profile: ProfileConfig = {
 	username: 'wafflerdot',
-	displayName: 'wafflerdot',
-	siteTitle: 'wafflerdot',
-	siteDescription: 'wafflerdot — links, socials, and projects.',
-	bio: 'developer & gamer',
-	location: 'Earth',
+	displayName: 'waffle',
+	siteTitle: 'rule britanna! - waffle',
+	siteDescription: 'wafflerdot\'s website',
+	bio: 'mechanical engineer & nice guy',
+	location: 'United Kingdom of Great Britain and Northern Ireland',
 	avatar: 'https://github.com/wafflerdot.png?size=256',
 	fallbackAvatar: '/images/default-avatar.svg',
 	background: {
@@ -69,7 +69,7 @@ export const profile: ProfileConfig = {
 	},
 	discord: {
 		userId: '757284149793914900',
-		username: 'wafflerdot',
+		username: 'Waffle',
 		handle: '@wafflerdot',
 		url: 'https://discord.com/users/757284149793914900',
 		useLanyard: true,
@@ -127,6 +127,6 @@ export const profile: ProfileConfig = {
 			preset: 'warm-dusk',
 		},
 	],
-	showViews: true,
+	showViews: false,
 	clickToEnter: false,
 };
