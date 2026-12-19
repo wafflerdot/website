@@ -29,6 +29,7 @@ export interface DiscordConfig {
 	username: string;
 	handle: string;
 	url: string;
+	avatar?: string;
 	useLanyard: boolean;
 }
 
@@ -78,6 +79,7 @@ export const profile: ProfileConfig = {
 		username: 'Waffle',
 		handle: '@wafflerdot',
 		url: 'https://discord.com/users/757284149793914900',
+		avatar: '/images/wafflerdot.gif',
 		useLanyard: true,
 	},
 	socials: [

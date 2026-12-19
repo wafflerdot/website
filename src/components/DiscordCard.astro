@@ -1,7 +1,8 @@
 ---
 import { profile } from '../config/profile';
 
-const { userId, username, handle, url, useLanyard } = profile.discord;
+const { userId, username, handle, url, avatar, useLanyard } = profile.discord;
+const discordAvatar = avatar ?? profile.avatar;
 ---
 
 <div
@@ -11,6 +12,7 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 	data-username={username}
 	data-handle={handle}
 	data-use-lanyard={String(useLanyard)}
+	data-custom-avatar={String(Boolean(avatar))}
 	data-fallback-avatar={profile.fallbackAvatar}
 >
 	<a
@@ -23,7 +25,7 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 		<div class="discord-avatar-wrap">
 			<img
 				class="discord-avatar"
-				src={profile.avatar}
+				src={discordAvatar}
 				alt={`${username} avatar`}
 				width="46"
 				height="46"
@@ -96,6 +98,7 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 		const userId = card.dataset.userId ?? '';
 		const defaultHandle = card.dataset.handle ?? '';
 		const useLanyard = card.dataset.useLanyard === 'true';
+		const hasCustomAvatar = card.dataset.customAvatar === 'true';
 		const fallbackAvatar = card.dataset.fallbackAvatar ?? '/images/default-avatar.svg';
 
 		const avatarEl = card.querySelector<HTMLImageElement>('[data-discord-avatar]');
@@ -167,7 +170,7 @@ const { userId, username, handle, url, useLanyard } = profile.discord;
 
 					const { discord_status: discordStatus, discord_user: user, spotify, activities } = json.data;
 
-					if (user && user.avatar && avatarEl) {
+					if (!hasCustomAvatar && user && user.avatar && avatarEl) {
 						const ext = user.avatar.startsWith('a_') ? 'gif' : 'png';
 						avatarEl.src = `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=128`;
 					}
