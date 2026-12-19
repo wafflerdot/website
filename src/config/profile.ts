@@ -39,6 +39,10 @@ export interface ProfileConfig {
 	siteDescription: string;
 	bio: string;
 	location: string;
+	website?: {
+		label: string;
+		url: string;
+	};
 	avatar: string;
 	fallbackAvatar: string;
 	background: BackgroundConfig;
@@ -57,6 +61,10 @@ export const profile: ProfileConfig = {
 	siteDescription: 'wafflerdot\'s website',
 	bio: 'mechanical engineer & nice guy',
 	location: 'United Kingdom of Great Britain and Northern Ireland',
+	website: {
+		label: 'urchin.gg',
+		url: 'https://urchin.gg',
+	},
 	avatar: 'https://github.com/wafflerdot.png?size=256',
 	fallbackAvatar: '/images/default-avatar.svg',
 	background: {

@@ -37,6 +37,25 @@ import SocialIcons from './SocialIcons.astro';
 	<SocialIcons />
 
 	{
+		profile.website && (
+			<p class="website-row">
+				<a
+					class="website-link"
+					href={profile.website.url}
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+						<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+					</svg>
+					<span>{profile.website.label}</span>
+				</a>
+			</p>
+		)
+	}
+
+	{
 		profile.showViews && (
 			<div class="views-row" aria-label="Profile views">
 				<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -165,6 +184,38 @@ import SocialIcons from './SocialIcons.astro';
 
 	.location svg {
 		opacity: 0.95;
+		flex-shrink: 0;
+	}
+
+	.website-row {
+		margin: 2px 0 10px;
+		text-align: center;
+	}
+
+	.website-link {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		font-size: 0.85rem;
+		font-weight: 500;
+		color: rgba(255, 255, 255, 0.86);
+		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+		text-decoration: underline;
+		text-decoration-color: rgba(255, 255, 255, 0.35);
+		text-underline-offset: 3px;
+		transition: color 0.18s ease, text-decoration-color 0.18s ease, text-shadow 0.18s ease;
+	}
+
+	.website-link:hover,
+	.website-link:focus-visible {
+		color: #ffffff;
+		text-decoration-color: rgba(255, 255, 255, 0.9);
+		text-shadow: 0 0 12px rgba(255, 255, 255, 0.45), 0 1px 6px rgba(0, 0, 0, 0.28);
+	}
+
+	.website-link svg {
+		opacity: 0.9;
 		flex-shrink: 0;
 	}
 
