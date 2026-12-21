@@ -132,7 +132,7 @@ export const profile: ProfileConfig = {
 			src: '/audio/Jacks%20the%20Lad.opus',
 		},
 		{
-			title: 'Crown Imperial - Gustav Holst',
+			title: 'Crown Imperial - Sir William Walton',
 			cover: '/images/union-flag-square.webp',
 			duration: 413,
 			src: '/audio/Crown%20Imperial.opus',
