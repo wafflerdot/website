@@ -17,6 +17,9 @@ export interface Track {
 	src: string;
 	/** Optional landline-filtered version of the same track for Landline Mode. */
 	landlineSrc?: string;
+	/** Optional linear gain trims for perceptual loudness matching between normal and landline versions. */
+	normalGain?: number;
+	landlineGain?: number;
 }
 
 export interface BackgroundConfig {
@@ -121,6 +124,8 @@ export const profile: ProfileConfig = {
 			duration: 173,
 			src: '/audio/I%20Vow%20to%20Thee%20My%20Country.opus',
 			landlineSrc: '/audio/landline/I%20Vow%20to%20Thee%20My%20Country%20but%20Landline.wav',
+			normalGain: 0.78,
+			landlineGain: 0.9,
 		},
 		{
 			title: 'Auld Lang Syne - Robert Burns',
@@ -128,6 +133,8 @@ export const profile: ProfileConfig = {
 			duration: 175,
 			src: '/audio/Auld%20Lang%20Syne.opus',
 			landlineSrc: '/audio/landline/Auld%20Lang%20Syne%20but%20Landline.wav',
+			normalGain: 0.48,
+			landlineGain: 1.07,
 		},
 		{
 			title: 'Jack\'s the Lad - Fantasia on British Sea Songs',
@@ -135,6 +142,8 @@ export const profile: ProfileConfig = {
 			duration: 130,
 			src: '/audio/Jacks%20the%20Lad.opus',
 			landlineSrc: '/audio/landline/Jacks%20the%20Lad%20but%20Landline.wav',
+			normalGain: 0.6,
+			landlineGain: 1.44,
 		},
 		{
 			title: 'Crown Imperial - Sir William Walton',
@@ -142,6 +151,8 @@ export const profile: ProfileConfig = {
 			duration: 413,
 			src: '/audio/Crown%20Imperial.opus',
 			landlineSrc: '/audio/landline/Crown%20Imperial%20but%20Landline.wav',
+			normalGain: 0.95,
+			landlineGain: 0.94,
 		},
 	],
 	showViews: true,
