@@ -187,6 +187,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 	let playbackStartCtxTime = 0;
 	let playbackStartOffset = 0;
 	let playSessionId = 0;
+	let warmToken = 0;
 	let progressTimer: number | null = null;
 	let lastDisplayedCurrent = '';
 	let lastDisplayedDuration = '';
@@ -332,12 +333,12 @@ export function initMusicPlayer(root: HTMLElement): void {
 		if (!pending) {
 			pending = fetchBytes(url).then(async (rawBytes) => {
 				try {
-					// Browser natively resamples 8 kHz WAV / 48 kHz Opus to ctx.sampleRate
+					// Use native decodeAudioData first so 8 kHz WAVs get proper sinc anti-aliasing resampling
 					return await ctx.decodeAudioData(rawBytes.slice(0));
 				} catch {
-					// Fallback for browsers whose decodeAudioData rejects G.711 A-law / u-law 8 kHz WAV
-					const fallback = decodeG711Wav(ctx, rawBytes);
-					if (fallback) return fallback;
+					// Fallback only for browsers whose decodeAudioData rejects G.711 A-law / u-law WAV
+					const g711 = decodeG711Wav(ctx, rawBytes);
+					if (g711) return g711;
 					throw new Error(`Unable to decode audio: ${url}`);
 				}
 			});
@@ -354,6 +355,43 @@ export function initMusicPlayer(root: HTMLElement): void {
 		if (track.landlineSrc) {
 			void fetchBytes(track.landlineSrc).catch(() => {});
 		}
+	}
+
+	/** Sequentially warm adjacent tracks in the background so Next/Prev skips are instant. */
+	function warmUpcomingTracks(ctx: AudioContext, fromIndex: number): void {
+		if (tracks.length <= 1) return;
+		const token = ++warmToken;
+
+		const orderedIndices: number[] = [];
+		for (let step = 1; step < tracks.length; step += 1) {
+			orderedIndices.push((fromIndex + step) % tracks.length);
+		}
+
+		void (async () => {
+			for (const idx of orderedIndices) {
+				if (token !== warmToken || !audioCtx) return;
+				const track = tracks[idx];
+				if (!track) continue;
+
+				const preferLandline = isLandline && Boolean(track.landlineSrc);
+				const firstUrl = preferLandline ? track.landlineSrc! : track.src;
+				const secondUrl = preferLandline ? track.src : track.landlineSrc;
+
+				try {
+					await decodeUrl(ctx, firstUrl);
+				} catch {
+					// Ignore prefetch errors; playback will retry if selected.
+				}
+				if (token !== warmToken || !audioCtx) return;
+				if (secondUrl) {
+					try {
+						await decodeUrl(ctx, secondUrl);
+					} catch {
+						// Ignore prefetch errors.
+					}
+				}
+			}
+		})();
 	}
 
 	function stopSources(): void {
@@ -585,6 +623,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 		if (!ctx) return;
 
 		const session = ++playSessionId;
+		warmToken += 1; // Pause background warming while loading the active track
 		stopSources();
 		isPlaying = true;
 		updatePlayStateUI();
@@ -595,8 +634,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 		const standbyUrl = startInLandline ? track.src : track.landlineSrc;
 
 		const resumePromise = ctx.state === 'suspended' ? ctx.resume() : Promise.resolve();
+		// Decode primary track first with zero contention so playback starts as fast as possible
 		const primaryPromise = decodeUrl(ctx, primaryUrl);
-		const standbyPromise = standbyUrl ? decodeUrl(ctx, standbyUrl).catch(() => null) : Promise.resolve(null);
 
 		void Promise.all([resumePromise, primaryPromise])
 			.then(([, primaryBuffer]) => {
@@ -623,20 +662,24 @@ export function initMusicPlayer(root: HTMLElement): void {
 				renderTime(elapsed);
 				startProgressLoop();
 
-				// Attach standby buffer on the exact same hardware clock as soon as it finishes decoding
+				// Now decode this track's standby version and lock it in, then pre-warm upcoming tracks
+				const standbyPromise = standbyUrl ? decodeUrl(ctx, standbyUrl).catch(() => null) : Promise.resolve(null);
 				void standbyPromise.then((standbyBuffer) => {
-					if (!standbyBuffer || session !== playSessionId || !isPlaying) return;
-					if (startInLandline) {
-						activeNormalBuffer = standbyBuffer;
-						startStandbyInLockstep(ctx, standbyBuffer, false, session);
-					} else {
-						activeLandlineBuffer = standbyBuffer;
-						startStandbyInLockstep(ctx, standbyBuffer, true, session);
+					if (session !== playSessionId || !isPlaying) return;
+					if (standbyBuffer) {
+						if (startInLandline) {
+							activeNormalBuffer = standbyBuffer;
+							startStandbyInLockstep(ctx, standbyBuffer, false, session);
+						} else {
+							activeLandlineBuffer = standbyBuffer;
+							startStandbyInLockstep(ctx, standbyBuffer, true, session);
+						}
+						// If user toggled mode while standby was still decoding, crossfade now
+						if (isLandline !== startInLandline) {
+							crossfadeMix(isLandline);
+						}
 					}
-					// If user toggled mode while standby was still decoding, crossfade now
-					if (isLandline !== startInLandline) {
-						crossfadeMix(isLandline);
-					}
+					warmUpcomingTracks(ctx, currentIndex);
 				});
 			})
 			.catch(() => {
@@ -731,11 +774,11 @@ export function initMusicPlayer(root: HTMLElement): void {
 		lastDisplayedCurrent = '';
 		lastDisplayedDuration = '';
 
-		prefetchTrackBytes(currentTrack());
 		renderTrackMeta();
 		if (autoplay) {
 			playCurrent();
 		} else {
+			prefetchTrackBytes(currentTrack());
 			isPlaying = false;
 			updatePlayStateUI();
 		}
@@ -949,8 +992,14 @@ export function initMusicPlayer(root: HTMLElement): void {
 		}
 	});
 
-	// Prefetch track 1 bytes immediately (while click-to-enter overlay is visible) so playback is instant
+	// Prefetch track 1 bytes immediately (and track 2 shortly after) while click-to-enter is up
 	prefetchTrackBytes(currentTrack());
+	if (tracks.length > 1) {
+		window.setTimeout(() => {
+			const next = tracks[1];
+			if (next) prefetchTrackBytes(next);
+		}, 400);
+	}
 	renderTrackMeta();
 	updateVolumeUI();
 	updatePlayStateUI();
