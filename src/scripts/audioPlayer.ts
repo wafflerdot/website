@@ -191,6 +191,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 	let playbackStartOffset = 0;
 	let playSessionId = 0;
 	let progressTimer: number | null = null;
+	let streamWarmTimer: number | null = null;
+	let streamHandoffRaf: number | null = null;
 	let streamWarmStartedForTrack = -1;
 	let lastDisplayedCurrent = '';
 	let lastDisplayedDuration = '';
@@ -402,6 +404,14 @@ export function initMusicPlayer(root: HTMLElement): void {
 	}
 
 	function stopAllAudio(): void {
+		if (streamWarmTimer !== null) {
+			window.clearTimeout(streamWarmTimer);
+			streamWarmTimer = null;
+		}
+		if (streamHandoffRaf !== null) {
+			window.cancelAnimationFrame(streamHandoffRaf);
+			streamHandoffRaf = null;
+		}
 		stopWebAudioSources();
 		streamAudio.pause();
 		mode = 'idle';
@@ -502,9 +512,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 		elapsed = currentPlaybackTime();
 		if (!document.hidden) {
 			renderTime(elapsed);
-		}
-		if (mode === 'stream' && streamWarmStartedForTrack !== currentIndex) {
-			maybeStartWarmAfterStreamBuffered();
 		}
 	}
 
@@ -611,9 +618,71 @@ export function initMusicPlayer(root: HTMLElement): void {
 		}
 	}
 
+	/** Smoothly hand off from progressive streamAudio to sample-locked Web Audio once both buffers are decoded. */
+	function upgradeStreamToWebAudio(ctx: AudioContext, trackIndex: number, session: number): void {
+		if (session !== playSessionId || trackIndex !== currentIndex || mode !== 'stream' || !isPlaying) return;
+		if (pendingStreamSeek !== null || ctx.state !== 'running' || !normalTrimGain || !landlineTrimGain || !masterGain) {
+			return;
+		}
+
+		const track = currentTrack();
+		const normBuf = decodedBuffers.get(track.src) ?? null;
+		const landBuf = track.landlineSrc ? (decodedBuffers.get(track.landlineSrc) ?? null) : null;
+		if (!normBuf || (track.landlineSrc && !landBuf)) return;
+
+		activeNormalBuffer = normBuf;
+		activeLandlineBuffer = landBuf;
+
+		const liveOffset = Math.max(0, Math.min(streamAudio.currentTime, Math.max(0, activeDuration() - 0.1)));
+		elapsed = liveOffset;
+
+		stopWebAudioSources();
+		applyTrackTrims();
+		const landlineActive = isLandline && hasLandlineVersion() && activeLandlineBuffer !== null;
+		setMixImmediate(landlineActive);
+
+		const handoffMs = 35;
+		const handoffSec = handoffMs / 1000;
+		const startAt = ctx.currentTime + 0.015;
+		playbackStartCtxTime = startAt;
+		playbackStartOffset = liveOffset;
+
+		const eff = effectiveVolume();
+		masterGain.gain.cancelScheduledValues(ctx.currentTime);
+		masterGain.gain.setValueAtTime(0, ctx.currentTime);
+		masterGain.gain.setValueAtTime(0, startAt);
+		masterGain.gain.linearRampToValueAtTime(eff, startAt + handoffSec);
+
+		normalSource = attachWebAudioSource(ctx, normBuf, normalTrimGain, startAt, liveOffset, false, session);
+		if (landBuf) {
+			landlineSource = attachWebAudioSource(ctx, landBuf, landlineTrimGain, startAt, liveOffset, true, session);
+		}
+
+		mode = 'webaudio';
+
+		const startStreamVol = streamAudio.volume;
+		const fadeStart = performance.now() + 15;
+		const fadeOutStream = (now: number): void => {
+			if (session !== playSessionId) {
+				streamHandoffRaf = null;
+				return;
+			}
+			const p = Math.max(0, Math.min(1, (now - fadeStart) / handoffMs));
+			streamAudio.volume = startStreamVol * (1 - p);
+			if (p < 1) {
+				streamHandoffRaf = window.requestAnimationFrame(fadeOutStream);
+			} else {
+				streamHandoffRaf = null;
+				streamAudio.pause();
+				applyStreamVolume();
+			}
+		};
+		streamHandoffRaf = window.requestAnimationFrame(fadeOutStream);
+	}
+
 	/**
 	 * Strictly sequential single-file background warmer:
-	 * 1) Active track's primary + landline buffers (so Landline toggle becomes 0ms sample-accurate)
+	 * 1) Active track's primary + landline buffers (upgrades stream -> sample-locked Web Audio)
 	 * 2) Upcoming tracks one URL at a time (never saturating slow links with parallel downloads)
 	 */
 	function startSequentialWarming(fromIndex: number): void {
@@ -622,6 +691,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 		cancelBackgroundWarming();
 		const token = warmToken;
+		const session = playSessionId;
 		const controller = new AbortController();
 		warmAbort = controller;
 
@@ -645,13 +715,19 @@ export function initMusicPlayer(root: HTMLElement): void {
 		void (async () => {
 			for (const item of queue) {
 				if (token !== warmToken || controller.signal.aborted) return;
-				if (decodedBuffers.has(item.url)) continue;
-				try {
-					const buf = await decodeUrl(ctx, item.url, controller.signal);
-					if (token !== warmToken || controller.signal.aborted) return;
+				let buf = decodedBuffers.get(item.url);
+				if (!buf) {
+					try {
+						buf = await decodeUrl(ctx, item.url, controller.signal);
+					} catch {
+						if (token !== warmToken || controller.signal.aborted) return;
+						continue;
+					}
+				}
+				if (token !== warmToken || controller.signal.aborted) return;
 
-					// If this buffer belongs to the currently playing Web Audio track, attach it in sample lockstep!
-					if (item.trackIndex === currentIndex && mode === 'webaudio' && isPlaying) {
+				if (item.trackIndex === currentIndex && isPlaying) {
+					if (mode === 'webaudio') {
 						if (item.isLandlineUrl) {
 							activeLandlineBuffer = buf;
 							startStandbyInLockstep(ctx, buf, true, playSessionId);
@@ -659,48 +735,69 @@ export function initMusicPlayer(root: HTMLElement): void {
 							activeNormalBuffer = buf;
 							startStandbyInLockstep(ctx, buf, false, playSessionId);
 						}
+					} else if (mode === 'stream') {
+						const t = currentTrack();
+						const bothReady =
+							decodedBuffers.has(t.src) && (!t.landlineSrc || decodedBuffers.has(t.landlineSrc));
+						if (bothReady && ctx.state === 'running') {
+							upgradeStreamToWebAudio(ctx, currentIndex, session);
+						}
 					}
-				} catch {
-					if (token !== warmToken || controller.signal.aborted) return;
 				}
 			}
 		})();
 	}
 
-	function isStreamReadyForBackgroundWarm(): boolean {
-		if (!Number.isFinite(streamAudio.duration) || streamAudio.duration <= 0) return false;
-		if (streamAudio.buffered.length === 0) return false;
-		const bufferedEnd = streamAudio.buffered.end(streamAudio.buffered.length - 1);
-		// Start background warming once the active track is completely buffered (or >=25s buffered ahead)
-		return bufferedEnd >= streamAudio.duration - 0.5 || bufferedEnd - streamAudio.currentTime >= 25;
-	}
-
-	function maybeStartWarmAfterStreamBuffered(): void {
+	function scheduleWarmAfterStreamStarts(): void {
 		if (mode !== 'stream' || !isPlaying) return;
 		if (streamWarmStartedForTrack === currentIndex) return;
-		if (!isStreamReadyForBackgroundWarm()) return;
-		streamWarmStartedForTrack = currentIndex;
-		startSequentialWarming(currentIndex);
+		if (streamWarmTimer !== null) return;
+
+		const trackAtSchedule = currentIndex;
+		// Brief 600ms head-start so the active stream buffers cleanly first on slow links
+		streamWarmTimer = window.setTimeout(() => {
+			streamWarmTimer = null;
+			if (mode !== 'stream' || !isPlaying || currentIndex !== trackAtSchedule) return;
+			streamWarmStartedForTrack = currentIndex;
+			startSequentialWarming(currentIndex);
+		}, 600);
 	}
 
-	function setStreamSrcIfNeeded(url: string): void {
+	function setStreamSrcIfNeeded(url: string): boolean {
 		const resolved = new URL(url, window.location.origin).href;
 		if (streamAudio.src !== resolved) {
 			streamAudio.src = url;
+			return true;
 		}
+		return false;
 	}
 
 	function startStreamingPlayback(session: number, offset: number): void {
-		cancelBackgroundWarming(); // Give 100% of bandwidth to the active stream until buffered
+		cancelBackgroundWarming(); // Give 100% of bandwidth to the active stream while starting
+		if (streamWarmTimer !== null) {
+			window.clearTimeout(streamWarmTimer);
+			streamWarmTimer = null;
+		}
+		if (streamHandoffRaf !== null) {
+			window.cancelAnimationFrame(streamHandoffRaf);
+			streamHandoffRaf = null;
+		}
 		stopWebAudioSources();
 		mode = 'stream';
 		streamWarmStartedForTrack = -1;
 
+		// Unlock AudioContext right inside the user gesture so background upgrade to Web Audio succeeds
+		const ctx = ensureAudioGraph();
+		if (ctx && ctx.state === 'suspended') {
+			void ctx.resume().catch(() => {});
+		}
+
 		const url = activeUrl();
-		setStreamSrcIfNeeded(url);
+		const srcChanged = setStreamSrcIfNeeded(url);
 		applyStreamVolume();
 
-		if (streamAudio.readyState >= 1) {
+		// Never trust stale readyState immediately after changing streamAudio.src!
+		if (!srcChanged && streamAudio.readyState >= 1) {
 			if (Math.abs(streamAudio.currentTime - offset) > 0.15) {
 				streamAudio.currentTime = Math.min(offset, activeDuration());
 			}
@@ -719,7 +816,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 					return;
 				}
 				startProgressLoop();
-				maybeStartWarmAfterStreamBuffered();
+				scheduleWarmAfterStreamStarts();
 			})
 			.catch(() => {
 				if (session !== playSessionId) return;
@@ -901,6 +998,10 @@ export function initMusicPlayer(root: HTMLElement): void {
 	function attemptAutoplay(): void {
 		if (!autoplayEnabled || userManuallyPaused) return;
 		const session = ++playSessionId;
+		const ctx = ensureAudioGraph();
+		if (ctx && ctx.state === 'suspended') {
+			void ctx.resume().catch(() => {});
+		}
 		setStreamSrcIfNeeded(activeUrl());
 		applyStreamVolume();
 		mode = 'stream';
@@ -914,7 +1015,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 				isPlaying = true;
 				updatePlayStateUI();
 				startProgressLoop();
-				maybeStartWarmAfterStreamBuffered();
+				scheduleWarmAfterStreamStarts();
 			})
 			.catch(() => {
 				if (session !== playSessionId) return;
@@ -925,23 +1026,36 @@ export function initMusicPlayer(root: HTMLElement): void {
 			});
 	}
 
+	function applyPendingStreamSeek(): void {
+		if (mode !== 'stream' || pendingStreamSeek === null) return;
+		const target = Math.min(pendingStreamSeek, activeDuration());
+		streamAudio.currentTime = target;
+		elapsed = target;
+		pendingStreamSeek = null;
+		renderTime(target);
+	}
+
 	streamAudio.addEventListener('loadedmetadata', () => {
 		if (mode !== 'stream') return;
-		if (pendingStreamSeek !== null) {
-			streamAudio.currentTime = Math.min(pendingStreamSeek, activeDuration());
-			elapsed = streamAudio.currentTime;
-			pendingStreamSeek = null;
-		}
+		applyPendingStreamSeek();
 		renderTime(streamAudio.currentTime);
+	});
+
+	streamAudio.addEventListener('canplay', () => {
+		if (mode !== 'stream') return;
+		applyPendingStreamSeek();
+	});
+
+	streamAudio.addEventListener('playing', () => {
+		if (mode !== 'stream') return;
+		applyPendingStreamSeek();
+		scheduleWarmAfterStreamStarts();
 	});
 
 	streamAudio.addEventListener('durationchange', () => {
 		if (mode !== 'stream' || isDragging) return;
 		renderTime(streamAudio.currentTime);
 	});
-
-	streamAudio.addEventListener('progress', maybeStartWarmAfterStreamBuffered);
-	streamAudio.addEventListener('canplaythrough', maybeStartWarmAfterStreamBuffered);
 
 	streamAudio.addEventListener('ended', () => {
 		if (mode !== 'stream' || !isPlaying) return;
