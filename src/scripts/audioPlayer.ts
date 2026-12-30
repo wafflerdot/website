@@ -1,6 +1,7 @@
 import type {Track} from '../config/profile';
 
 const DEFAULT_VOLUME = 0.35;
+const CROSSFADE_MS = 65;
 
 function formatTime(seconds: number): string {
 	const safe = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -44,18 +45,27 @@ export function initMusicPlayer(root: HTMLElement): void {
 	const volumeFillEl = document.querySelector<HTMLElement>('[data-volume-fill]');
 	const volumeThumbEl = document.querySelector<HTMLElement>('[data-volume-thumb]');
 	const volumePill = document.querySelector<HTMLElement>('[data-volume-pill]');
+	const landlineBtn = document.querySelector<HTMLButtonElement>('[data-landline-toggle]');
 
-	const audio = new Audio();
-	audio.preload = 'metadata';
+	// Dual audio decks for seamless zero-gap normal <-> landline switching
+	const normalAudio = new Audio();
+	normalAudio.preload = 'metadata';
+
+	const landlineAudio = new Audio();
+	landlineAudio.preload = 'metadata';
 
 	let currentIndex = 0;
 	let isPlaying = false;
 	let isDragging = false;
+	let isSwitching = false;
 	let isMuted = false;
+	let isLandline = false;
 	let volume = DEFAULT_VOLUME;
 	let elapsed = 0;
 	let pendingSeek: number | null = null;
 	let progressTimer: number | null = null;
+	let crossfadeRaf: number | null = null;
+	let switchToken = 0;
 	let lastDisplayedCurrent = '';
 	let lastDisplayedDuration = '';
 	let userManuallyPaused = false;
@@ -65,11 +75,58 @@ export function initMusicPlayer(root: HTMLElement): void {
 		return tracks[currentIndex] ?? tracks[0]!;
 	}
 
-	function activeDuration(): number {
-		if (Number.isFinite(audio.duration) && audio.duration > 0) {
-			return audio.duration;
+	function hasLandlineVersion(track: Track = currentTrack()): boolean {
+		return Boolean(track.landlineSrc);
+	}
+
+	function activeAudio(): HTMLAudioElement {
+		return isLandline && hasLandlineVersion() ? landlineAudio : normalAudio;
+	}
+
+	function standbyAudio(): HTMLAudioElement {
+		return activeAudio() === landlineAudio ? normalAudio : landlineAudio;
+	}
+
+	function effectiveVolume(): number {
+		return isMuted ? 0 : volume;
+	}
+
+	function activeDuration(el: HTMLAudioElement = activeAudio()): number {
+		if (Number.isFinite(el.duration) && el.duration > 0) {
+			return el.duration;
 		}
 		return currentTrack().duration;
+	}
+
+	function setAudioSrcIfNeeded(el: HTMLAudioElement, src: string): void {
+		const resolved = new URL(src, window.location.origin).href;
+		if (el.src !== resolved) {
+			el.src = src;
+		}
+	}
+
+	function syncTrackSources(preloadStandby = false): void {
+		const track = currentTrack();
+		setAudioSrcIfNeeded(normalAudio, track.src);
+		if (track.landlineSrc) {
+			setAudioSrcIfNeeded(landlineAudio, track.landlineSrc);
+		}
+		if (preloadStandby) {
+			const standby = standbyAudio();
+			if (standby.src) {
+				standby.preload = 'auto';
+				if (standby.readyState === 0) {
+					standby.load();
+				}
+			}
+		}
+	}
+
+	function cancelCrossfade(): void {
+		if (crossfadeRaf !== null) {
+			window.cancelAnimationFrame(crossfadeRaf);
+			crossfadeRaf = null;
+		}
 	}
 
 	function setRangeVisual(
@@ -89,10 +146,14 @@ export function initMusicPlayer(root: HTMLElement): void {
 	}
 
 	function updateVolumeUI(): void {
-		const effective = isMuted ? 0 : volume;
-		audio.volume = effective;
-		audio.muted = isMuted;
-		setRangeVisual(volumeEl, volumeFillEl, volumeThumbEl, effective, 100, true);
+		const eff = effectiveVolume();
+		const active = activeAudio();
+		active.muted = isMuted;
+		if (crossfadeRaf === null) {
+			active.volume = eff;
+		}
+		standbyAudio().muted = isMuted;
+		setRangeVisual(volumeEl, volumeFillEl, volumeThumbEl, eff, 100, true);
 		if (volumePill) {
 			volumePill.dataset.muted = String(isMuted || volume === 0);
 		}
@@ -105,6 +166,17 @@ export function initMusicPlayer(root: HTMLElement): void {
 		root.dataset.playing = String(isPlaying);
 		if (toggleBtn) {
 			toggleBtn.setAttribute('aria-label', isPlaying ? 'Pause track' : 'Play track');
+		}
+	}
+
+	function updateLandlineUI(): void {
+		const available = hasLandlineVersion();
+		const active = isLandline && available;
+		root.dataset.landline = String(active);
+		if (landlineBtn) {
+			landlineBtn.disabled = !available;
+			landlineBtn.dataset.active = String(active);
+			landlineBtn.setAttribute('aria-pressed', String(active));
 		}
 	}
 
@@ -129,14 +201,6 @@ export function initMusicPlayer(root: HTMLElement): void {
 		setRangeVisual(seekEl, seekFillEl, seekThumbEl, ratio, 1000, syncInput);
 	}
 
-	function ensureTrackAudioSource(): void {
-		const track = currentTrack();
-		const resolved = new URL(track.src, window.location.origin).href;
-		if (audio.src !== resolved) {
-			audio.src = track.src;
-		}
-	}
-
 	function renderTrackMeta(): void {
 		const track = currentTrack();
 		if (titleEl) titleEl.textContent = track.title;
@@ -144,6 +208,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 			coverEl.src = track.cover;
 			coverEl.alt = `${track.title} album art`;
 		}
+		updateLandlineUI();
 		renderTime(elapsed);
 	}
 
@@ -155,8 +220,8 @@ export function initMusicPlayer(root: HTMLElement): void {
 	}
 
 	function syncProgress(): void {
-		if (!isPlaying || isDragging || document.hidden) return;
-		elapsed = audio.currentTime;
+		if (!isPlaying || isDragging || isSwitching || document.hidden) return;
+		elapsed = activeAudio().currentTime;
 		renderTime(elapsed);
 	}
 
@@ -197,20 +262,29 @@ export function initMusicPlayer(root: HTMLElement): void {
 	function playCurrent(): void {
 		userManuallyPaused = false;
 		disarmAutoplayUnlock();
+		cancelCrossfade();
+		isSwitching = false;
+		switchToken += 1;
 		isPlaying = true;
 		updatePlayStateUI();
 
-		ensureTrackAudioSource();
-		if (audio.readyState >= 1) {
-			if (Math.abs(audio.currentTime - elapsed) > 0.15) {
-				audio.currentTime = elapsed;
+		syncTrackSources(true);
+		const active = activeAudio();
+		const standby = standbyAudio();
+		standby.pause();
+		active.muted = isMuted;
+		active.volume = effectiveVolume();
+
+		if (active.readyState >= 1) {
+			if (Math.abs(active.currentTime - elapsed) > 0.15) {
+				active.currentTime = Math.min(elapsed, activeDuration(active));
 			}
 			pendingSeek = null;
 		} else if (elapsed > 0) {
 			pendingSeek = elapsed;
 		}
 
-		void audio.play().catch(() => {
+		void active.play().catch(() => {
 			isPlaying = false;
 			updatePlayStateUI();
 			stopProgressLoop();
@@ -227,20 +301,25 @@ export function initMusicPlayer(root: HTMLElement): void {
 			userManuallyPaused = true;
 			disarmAutoplayUnlock();
 		}
+		cancelCrossfade();
+		isSwitching = false;
+		switchToken += 1;
 		isPlaying = false;
 		updatePlayStateUI();
 		stopProgressLoop();
-		audio.pause();
+		normalAudio.pause();
+		landlineAudio.pause();
 	}
 
 	function seekTo(targetSeconds: number): void {
-		const total = activeDuration();
+		const active = activeAudio();
+		const total = activeDuration(active);
 		const clamped = Math.max(0, Math.min(total, Number.isFinite(targetSeconds) ? targetSeconds : 0));
 		elapsed = clamped;
 
-		ensureTrackAudioSource();
-		if (audio.readyState >= 1) {
-			audio.currentTime = clamped;
+		syncTrackSources(false);
+		if (active.readyState >= 1) {
+			active.currentTime = clamped;
 			pendingSeek = null;
 		} else {
 			pendingSeek = clamped;
@@ -249,12 +328,122 @@ export function initMusicPlayer(root: HTMLElement): void {
 		renderTime(elapsed);
 	}
 
+	function switchLandlineMode(nextLandline: boolean): void {
+		if (nextLandline && !hasLandlineVersion()) return;
+		if (isLandline === nextLandline) return;
+
+		const fromAudio = activeAudio();
+		isLandline = nextLandline;
+		updateLandlineUI();
+
+		const toAudio = activeAudio();
+		const token = ++switchToken;
+		cancelCrossfade();
+		syncTrackSources(true);
+
+		if (!isPlaying) {
+			if (toAudio.readyState >= 1) {
+				toAudio.currentTime = Math.min(elapsed, activeDuration(toAudio));
+				pendingSeek = null;
+			} else {
+				pendingSeek = elapsed;
+			}
+			renderTime(elapsed);
+			return;
+		}
+
+		const performSeamlessSwap = (): void => {
+			if (token !== switchToken) return;
+			if (!isPlaying) {
+				isSwitching = false;
+				toAudio.currentTime = Math.min(elapsed, activeDuration(toAudio));
+				return;
+			}
+
+			const liveTime = Number.isFinite(fromAudio.currentTime) ? fromAudio.currentTime : elapsed;
+			const clamped = Math.max(0, Math.min(liveTime, activeDuration(toAudio)));
+			elapsed = clamped;
+			pendingSeek = null;
+
+			toAudio.currentTime = clamped;
+			toAudio.muted = isMuted;
+			toAudio.volume = 0;
+
+			void toAudio
+				.play()
+				.then(() => {
+					if (token !== switchToken) {
+						toAudio.pause();
+						return;
+					}
+					isSwitching = false;
+
+					const start = performance.now();
+					const stepFade = (now: number): void => {
+						if (token !== switchToken) {
+							crossfadeRaf = null;
+							return;
+						}
+						const p = Math.min(1, (now - start) / CROSSFADE_MS);
+						const targetVol = effectiveVolume();
+						toAudio.volume = targetVol * p;
+						fromAudio.volume = targetVol * (1 - p);
+
+						if (p < 1) {
+							crossfadeRaf = window.requestAnimationFrame(stepFade);
+						} else {
+							crossfadeRaf = null;
+							fromAudio.pause();
+							fromAudio.volume = targetVol;
+							toAudio.volume = targetVol;
+						}
+					};
+
+					crossfadeRaf = window.requestAnimationFrame(stepFade);
+				})
+				.catch(() => {
+					if (token !== switchToken) return;
+					isSwitching = false;
+					fromAudio.pause();
+					toAudio.volume = effectiveVolume();
+				});
+		};
+
+		isSwitching = true;
+		if (toAudio.readyState >= 2) {
+			performSeamlessSwap();
+		} else {
+			toAudio.preload = 'auto';
+			toAudio.addEventListener('canplay', performSeamlessSwap, {once: true});
+			if (toAudio.readyState === 0) {
+				toAudio.load();
+			}
+		}
+	}
+
 	function loadTrack(index: number, autoplay: boolean): void {
+		cancelCrossfade();
+		isSwitching = false;
+		switchToken += 1;
+		normalAudio.pause();
+		landlineAudio.pause();
+
 		currentIndex = ((index % tracks.length) + tracks.length) % tracks.length;
 		elapsed = 0;
 		pendingSeek = null;
-		audio.src = currentTrack().src;
-		audio.currentTime = 0;
+		lastDisplayedCurrent = '';
+		lastDisplayedDuration = '';
+
+		const track = currentTrack();
+		normalAudio.src = track.src;
+		normalAudio.currentTime = 0;
+		if (track.landlineSrc) {
+			landlineAudio.src = track.landlineSrc;
+			landlineAudio.currentTime = 0;
+		} else {
+			landlineAudio.removeAttribute('src');
+		}
+
 		renderTrackMeta();
 		if (autoplay) {
 			playCurrent();
@@ -269,16 +458,20 @@ export function initMusicPlayer(root: HTMLElement): void {
 
 	function attemptAutoplay(): void {
 		if (!autoplayEnabled || userManuallyPaused) return;
-		ensureTrackAudioSource();
-		void audio
+		syncTrackSources(false);
+		const active = activeAudio();
+		active.muted = isMuted;
+		active.volume = effectiveVolume();
+		void active
 			.play()
 			.then(() => {
 				if (userManuallyPaused) {
-					audio.pause();
+					active.pause();
 					return;
 				}
 				isPlaying = true;
 				updatePlayStateUI();
+				syncTrackSources(true);
 				startProgressLoop();
 			})
 			.catch(() => {
@@ -288,23 +481,33 @@ export function initMusicPlayer(root: HTMLElement): void {
 			});
 	}
 
-	audio.addEventListener('loadedmetadata', () => {
-		if (pendingSeek !== null) {
-			audio.currentTime = Math.min(pendingSeek, activeDuration());
-			elapsed = audio.currentTime;
-			pendingSeek = null;
-		}
-		renderTime(audio.currentTime);
-	});
+	function bindAudioEvents(el: HTMLAudioElement): void {
+		el.addEventListener('loadedmetadata', () => {
+			if (el !== activeAudio()) return;
+			if (pendingSeek !== null) {
+				el.currentTime = Math.min(pendingSeek, activeDuration(el));
+				elapsed = el.currentTime;
+				pendingSeek = null;
+			}
+			renderTime(el.currentTime);
+		});
 
-	audio.addEventListener('durationchange', () => {
-		if (!isDragging) {
-			renderTime(audio.currentTime);
-		}
-	});
+		el.addEventListener('durationchange', () => {
+			if (el !== activeAudio() || isDragging) return;
+			renderTime(el.currentTime);
+		});
 
-	audio.addEventListener('ended', () => {
-		advanceTrack(1, true);
+		el.addEventListener('ended', () => {
+			if (el !== activeAudio()) return;
+			advanceTrack(1, true);
+		});
+	}
+
+	bindAudioEvents(normalAudio);
+	bindAudioEvents(landlineAudio);
+
+	landlineBtn?.addEventListener('click', () => {
+		switchLandlineMode(!isLandline);
 	});
 
 	toggleBtn?.addEventListener('click', () => {
@@ -357,7 +560,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 		} catch {
 			// Ignore pointer capture errors on synthetic events.
 		}
-		seekEl?.focus({ preventScroll: true });
+		seekEl?.focus({preventScroll: true});
 		updateSeekFromClientX(event.clientX, false);
 	});
 
@@ -480,7 +683,7 @@ export function initMusicPlayer(root: HTMLElement): void {
 		pauseCurrent(false);
 	});
 
-	ensureTrackAudioSource();
+	syncTrackSources(false);
 	renderTrackMeta();
 	updateVolumeUI();
 	updatePlayStateUI();

@@ -8,42 +8,59 @@ const initialDuration = firstTrack
 const serializedTracks = JSON.stringify(profile.tracks);
 ---
 
-<div class="volume-pill" data-volume-pill data-muted="false">
-	<button
-		type="button"
-		class="volume-btn"
-		aria-label="Mute audio"
-		data-volume-mute
-	>
-		<svg class="icon-vol-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-			<path d="M11 5 6 9H2v6h4l5 4V5Z" />
-			<path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-			<path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-		</svg>
-		<svg class="icon-vol-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-			<path d="M11 5 6 9H2v6h4l5 4V5Z" />
-			<path d="m22 9-6 6" />
-			<path d="m16 9 6 6" />
-		</svg>
-	</button>
-	<div class="volume-slider-wrap">
-		<div class="range-shell volume-shell" data-volume-shell>
-			<div class="range-track" aria-hidden="true">
-				<div class="range-fill" style="transform: scaleX(0.35);" data-volume-fill></div>
-				<div class="range-thumb" style="left: 35%;" data-volume-thumb></div>
+<div class="top-controls">
+	<div class="volume-pill" data-volume-pill data-muted="false">
+		<button
+			type="button"
+			class="volume-btn"
+			aria-label="Mute audio"
+			data-volume-mute
+		>
+			<svg class="icon-vol-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M11 5 6 9H2v6h4l5 4V5Z" />
+				<path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+				<path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+			</svg>
+			<svg class="icon-vol-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<path d="M11 5 6 9H2v6h4l5 4V5Z" />
+				<path d="m22 9-6 6" />
+				<path d="m16 9 6 6" />
+			</svg>
+		</button>
+		<div class="volume-slider-wrap">
+			<div class="range-shell volume-shell" data-volume-shell>
+				<div class="range-track" aria-hidden="true">
+					<div class="range-fill" style="transform: scaleX(0.35);" data-volume-fill></div>
+					<div class="range-thumb" style="left: 35%;" data-volume-thumb></div>
+				</div>
+				<input
+					type="range"
+					class="range-input"
+					min="0"
+					max="100"
+					step="1"
+					value="35"
+					aria-label="Volume"
+					data-volume-slider
+				/>
 			</div>
-			<input
-				type="range"
-				class="range-input"
-				min="0"
-				max="100"
-				step="1"
-				value="35"
-				aria-label="Volume"
-				data-volume-slider
-			/>
 		</div>
 	</div>
+
+	<button
+		type="button"
+		class="landline-pill"
+		aria-label="Toggle landline mode"
+		aria-pressed="false"
+		data-landline-toggle
+		data-active="false"
+	>
+		<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92Z" />
+		</svg>
+		<span>Landline</span>
+		<span class="landline-led" aria-hidden="true"></span>
+	</button>
 </div>
 
 <section
@@ -53,6 +70,7 @@ const serializedTracks = JSON.stringify(profile.tracks);
 	data-tracks={serializedTracks}
 	data-autoplay={String(profile.autoplay)}
 	data-playing="false"
+	data-landline="false"
 >
 	<img
 		class="album-cover"
@@ -121,11 +139,17 @@ const serializedTracks = JSON.stringify(profile.tracks);
 </script>
 
 <style>
-	.volume-pill {
+	.top-controls {
 		position: fixed;
 		top: 20px;
 		left: 20px;
 		z-index: 20;
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.volume-pill {
 		display: inline-flex;
 		align-items: center;
 		height: 44px;
@@ -137,6 +161,64 @@ const serializedTracks = JSON.stringify(profile.tracks);
 		box-shadow: inset 0 1px 0 var(--glass-highlight), 0 10px 28px rgba(0, 0, 0, 0.22);
 		-webkit-backdrop-filter: blur(var(--glass-blur));
 		backdrop-filter: blur(var(--glass-blur));
+	}
+
+	.landline-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		height: 44px;
+		padding: 0 13px;
+		border-radius: 14px;
+		background-color: var(--glass-base);
+		background-image: var(--glass-bg);
+		border: 1px solid var(--glass-border);
+		box-shadow: inset 0 1px 0 var(--glass-highlight), 0 10px 28px rgba(0, 0, 0, 0.22);
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+		backdrop-filter: blur(var(--glass-blur));
+		color: rgba(255, 255, 255, 0.86);
+		font-size: 0.82rem;
+		font-weight: 500;
+		letter-spacing: 0.02em;
+		cursor: pointer;
+		transition: color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.16s ease;
+	}
+
+	.landline-pill:hover,
+	.landline-pill:focus-visible {
+		color: #ffffff;
+		border-color: rgba(255, 238, 222, 0.3);
+	}
+
+	.landline-pill:active {
+		transform: scale(0.97);
+	}
+
+	.landline-led {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.28);
+		transition: background-color 0.18s ease, box-shadow 0.18s ease;
+	}
+
+	.landline-pill[data-active='true'] {
+		color: #fff6e5;
+		border-color: rgba(255, 208, 122, 0.55);
+		box-shadow:
+			inset 0 1px 0 rgba(255, 232, 185, 0.28),
+			0 0 18px rgba(255, 196, 102, 0.22),
+			0 10px 28px rgba(0, 0, 0, 0.24);
+	}
+
+	.landline-pill[data-active='true'] .landline-led {
+		background: #ffd07a;
+		box-shadow: 0 0 8px rgba(255, 208, 122, 0.9);
+	}
+
+	.landline-pill:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
 	}
 
 	.volume-btn {
@@ -211,6 +293,11 @@ const serializedTracks = JSON.stringify(profile.tracks);
 		object-fit: cover;
 		box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
 		border: 1px solid rgba(255, 255, 255, 0.14);
+		transition: filter 0.25s ease;
+	}
+
+	.music-card[data-landline='true'] .album-cover {
+		filter: sepia(0.38) contrast(1.04) saturate(0.82);
 	}
 
 	.track-body {
@@ -291,11 +378,21 @@ const serializedTracks = JSON.stringify(profile.tracks);
 	}
 
 	@media (max-width: 480px) {
-		.volume-pill {
+		.top-controls {
 			top: 14px;
 			left: 14px;
+			gap: 6px;
+		}
+
+		.volume-pill {
 			height: 40px;
 			padding: 0 9px;
+		}
+
+		.landline-pill {
+			height: 40px;
+			padding: 0 11px;
+			font-size: 0.78rem;
 		}
 
 		.music-card {

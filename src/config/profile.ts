@@ -15,6 +15,8 @@ export interface Track {
 	duration: number;
 	/** Path to an audio file in /public (e.g. '/audio/song.opus'). */
 	src: string;
+	/** Optional landline-filtered version of the same track for Landline Mode. */
+	landlineSrc?: string;
 }
 
 export interface BackgroundConfig {
@@ -118,24 +120,28 @@ export const profile: ProfileConfig = {
 			cover: '/images/union-flag-square.webp',
 			duration: 173,
 			src: '/audio/I%20Vow%20to%20Thee%20My%20Country.opus',
+			landlineSrc: '/audio/landline/I%20Vow%20to%20Thee%20My%20Country%20but%20Landline.wav',
 		},
 		{
 			title: 'Auld Lang Syne - Robert Burns',
 			cover: '/images/union-flag-square.webp',
 			duration: 175,
 			src: '/audio/Auld%20Lang%20Syne.opus',
+			landlineSrc: '/audio/landline/Auld%20Lang%20Syne%20but%20Landline.wav',
 		},
 		{
 			title: 'Jack\'s the Lad - Fantasia on British Sea Songs',
 			cover: '/images/union-flag-square.webp',
 			duration: 130,
 			src: '/audio/Jacks%20the%20Lad.opus',
+			landlineSrc: '/audio/landline/Jacks%20the%20Lad%20but%20Landline.wav',
 		},
 		{
 			title: 'Crown Imperial - Sir William Walton',
 			cover: '/images/union-flag-square.webp',
 			duration: 413,
 			src: '/audio/Crown%20Imperial.opus',
+			landlineSrc: '/audio/landline/Crown%20Imperial%20but%20Landline.wav',
 		},
 	],
 	showViews: true,
